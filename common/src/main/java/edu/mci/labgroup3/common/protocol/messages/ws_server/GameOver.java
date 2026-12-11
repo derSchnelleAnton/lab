@@ -5,9 +5,10 @@ import java.util.List;
 import lombok.Data;
 import lombok.NonNull;
 
+import edu.mci.labgroup3.common.model.GameOverReason;
 import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
 
-@Data 
+@Data
 public class GameOver implements WSServerSendable {
     public static final String TYPE = "GAME_OVER";
 
@@ -16,10 +17,10 @@ public class GameOver implements WSServerSendable {
 
     @Data
     public static class GameOverData {
-        @NonNull private String reason;
+        @NonNull private GameOverReason reason;
         @NonNull private String winnerPlayerId;
         @NonNull private List<Ranking> ranking;
-        
+
         @Data
         public static class Ranking {
             @NonNull private Integer rank;
@@ -27,6 +28,9 @@ public class GameOver implements WSServerSendable {
             @NonNull private String username;
             @NonNull private Integer totalScore;
             @NonNull private Stats stats;
+            @NonNull private Boolean isConnected;
+            @NonNull private Boolean hasLeft;
+            @NonNull private ScoreBreakdown scoreBreakdown;
         }
 
         @Data
@@ -36,6 +40,12 @@ public class GameOver implements WSServerSendable {
             @NonNull private Integer treasuresCollected;
             @NonNull private Integer blockedPaths;
             @NonNull private List<String> achievements;
+        }
+
+        @Data
+        public static class ScoreBreakdown {
+            @NonNull private Integer treasurePoints;
+            @NonNull private Integer achievementPoints;
         }
     }
 }

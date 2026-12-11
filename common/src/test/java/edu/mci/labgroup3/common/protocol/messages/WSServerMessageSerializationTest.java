@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,10 +17,15 @@ import edu.mci.labgroup3.common.model.BonusType;
 import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.DisconnectReason;
 import edu.mci.labgroup3.common.model.ErrorCode;
+import edu.mci.labgroup3.common.model.GameOverReason;
 import edu.mci.labgroup3.common.model.PlayerColor;
 import edu.mci.labgroup3.common.model.Rotation;
-import edu.mci.labgroup3.common.model.TreasureType;
 import edu.mci.labgroup3.common.model.TurnState;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Push;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Tile;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.AchievementCatalog;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.AchievementUnlocked;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.BonusCollected;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.BonusSpawned;
@@ -29,6 +35,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_server.GameError;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameOver;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStarted;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStateUpdate;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbySettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.NextTreasure;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.PlayerDisconnected;
@@ -85,6 +92,15 @@ public class WSServerMessageSerializationTest {
                     "p-101", "Alice", PlayerColor.RED, true, "token-123"))
             ),
             new MessageCase(
+                "LobbySettings",
+                """
+                {"type":"LOBBY_SETTINGS","data":{"settings":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSeconds":60,"bonusSpawnInterval":120},"defaults":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSeconds":60,"bonusSpawnInterval":120},"limits":{"maxPlayers":{"minimum":2,"maximum":4}}}}
+                """,
+                new LobbySettings(new LobbySettings.LobbySettingsData(
+                    gameSettings(), gameSettings(),
+                    Map.of("maxPlayers", settingLimit(2, 4))))
+            ),
+            new MessageCase(
                 "LobbyState",
                 """
                 {"type":"LOBBY_STATE","data":{"players":[{"playerId":"p-101","username":"Alice","playerColor":"RED","isConnected":true,"isAiControlled":false,"isAdmin":true}],"canStart":true}}
@@ -96,18 +112,24 @@ public class WSServerMessageSerializationTest {
             new MessageCase(
                 "GameStarted",
                 """
-                {"type":"GAME_STARTED","data":{"rows":7,"cols":7,"gameEndTime":"2026-12-09T19:00:30Z"}}
+                {"type":"GAME_STARTED","data":{"rows":7,"cols":7,"gameEndTime":"2026-12-09T19:00:30Z","spareTile":{"entrances":["UP","RIGHT"],"rotation":1,"treasure":null,"bonus":null,"isFixed":false}}}
                 """,
                 new GameStarted(new GameStarted.GameStartedData(
-                    7, 7, OffsetDateTime.parse("2026-12-09T19:00:30Z")))
+                    7, 7, OffsetDateTime.parse("2026-12-09T19:00:30Z"), spareTile()))
             ),
             new MessageCase(
                 "NextTreasure",
                 """
-                {"type":"NEXT_TREASURE","data":{"treasureId":"TREASURE_4","name":"Goldene Krone","remainingTreasureCount":6}}
+                {"type":"NEXT_TREASURE","data":{"treasureId":4,"name":"Goldene Krone","remainingTreasureCount":6}}
                 """,
-                new NextTreasure(new NextTreasure.NextTreasureData(
-                    TreasureType.TREASURE_4, "Goldene Krone", 6))
+                nextTreasure(4, "Goldene Krone", 6)
+            ),
+            new MessageCase(
+                "NextTreasureWithoutActiveCard",
+                """
+                {"type":"NEXT_TREASURE","data":{"treasureId":null,"name":null,"remainingTreasureCount":0}}
+                """,
+                nextTreasure(null, null, 0)
             ),
             new MessageCase(
                 "GameStateUpdate",
@@ -227,7 +249,7 @@ public class WSServerMessageSerializationTest {
                 {"type":"BONUS_SPAWNED","data":{"bonusId":"b-1","bonusType":"BEAM","position":{"row":0,"column":2}}}
                 """,
                 new BonusSpawned(new BonusSpawned.BonusSpawnedData(
-                    "b-1", BonusType.BEAM, new BonusSpawned.BonusSpawnedData.Position(0, 2)))
+                    "b-1", BonusType.BEAM, new Coordinates(0, 2)))
             ),
             new MessageCase(
                 "BonusCollected",
@@ -237,29 +259,47 @@ public class WSServerMessageSerializationTest {
                 new BonusCollected(new BonusCollected.BonusCollectedData("p-101", "b-1", BonusType.BEAM))
             ),
             new MessageCase(
-                "BonusUsed",
+                "BonusUsedBeam",
                 """
                 {"type":"BONUS_USED","data":{"playerId":"p-101","bonusType":"BEAM","details":{"targetCoordinates":{"row":0,"column":2}}}}
                 """,
-                new BonusUsed(new BonusUsed.BonusUsedData(
-                    "p-101", BonusType.BEAM,
-                    new BonusUsed.BonusUsedData.Details(
-                        new BonusUsed.BonusUsedData.TargetCoordinates(0, 2))))
+                bonusUsed(BonusType.BEAM, beamDetails())
+            ),
+            new MessageCase(
+                "BonusUsedPushTwice",
+                """
+                {"type":"BONUS_USED","data":{"playerId":"p-101","bonusType":"PUSH_TWICE","details":{"pushes":[{"rowIndex":1,"columnIndex":0,"rotation":1,"direction":"RIGHT"},{"rowIndex":1,"columnIndex":6,"rotation":2,"direction":"LEFT"}]}}}
+                """,
+                bonusUsed(BonusType.PUSH_TWICE, pushTwiceDetails())
             ),
             new MessageCase(
                 "TreasureFound",
                 """
-                {"type":"TREASURE_FOUND","data":{"playerId":"p-101","treasureId":"TREASURE_4","treasureName":"Goldene Krone","pointsAwarded":10}}
+                {"type":"TREASURE_FOUND","data":{"playerId":"p-101","treasureId":4,"treasureName":"Goldene Krone","pointsAwarded":10}}
                 """,
-                new TreasureFound(new TreasureFound.TreasureFoundData(
-                    "p-101", TreasureType.TREASURE_4, "Goldene Krone", 10))
+                new TreasureFound(new TreasureFound.TreasureFoundData("p-101", 4, "Goldene Krone", 10))
             ),
             new MessageCase(
                 "PlayerUpdated",
                 """
                 {"type":"PLAYER_UPDATED","data":{"playerId":"p-101","isAiControlled":false,"isConnected":true}}
                 """,
-                new PlayerUpdated(new PlayerUpdated.PlayerUpdatedData("p-101", false, true))
+                playerUpdated("p-101", false, true)
+            ),
+            new MessageCase(
+                "PlayerUpdatedOnlyConnected",
+                """
+                {"type":"PLAYER_UPDATED","data":{"playerId":"p-101","isConnected":true}}
+                """,
+                playerUpdated("p-101", null, true)
+            ),
+            new MessageCase(
+                "AchievementCatalog",
+                """
+                {"type":"ACHIEVEMENT_CATALOG","data":{"achievements":[{"achievement":"RUNNER","description":"Run fast"}]}}
+                """,
+                new AchievementCatalog(new AchievementCatalog.AchievementCatalogData(
+                    List.of(new AchievementCatalog.AchievementCatalogData.Entry("RUNNER", "Run fast"))))
             ),
             new MessageCase(
                 "AchievementUnlocked",
@@ -272,7 +312,7 @@ public class WSServerMessageSerializationTest {
             new MessageCase(
                 "TimeoutWarning",
                 """
-                {"type":"TIMEOUT_WARNING","data":{"playerId":"p-101","countDownSeconds":3}}
+                {"type":"TIMEOUT_WARNING","data":{"playerId":"p-101","countdownSeconds":3}}
                 """,
                 new TimeoutWarning(new TimeoutWarning.TimeoutWarningData("p-101", 3))
             ),
@@ -286,13 +326,15 @@ public class WSServerMessageSerializationTest {
             new MessageCase(
                 "GameOver",
                 """
-                {"type":"GAME_OVER","data":{"reason":"TIME_UP","winnerPlayerId":"p-102","ranking":[{"rank":1,"playerId":"p-102","username":"Bob","totalScore":42,"stats":{"stepsTaken":10,"tilesPushed":5,"treasuresCollected":3,"blockedPaths":1,"achievements":["RUNNER"]}}]}}
+                {"type":"GAME_OVER","data":{"reason":"TIME_UP","winnerPlayerId":"p-102","ranking":[{"rank":1,"playerId":"p-102","username":"Bob","totalScore":42,"stats":{"stepsTaken":10,"tilesPushed":5,"treasuresCollected":3,"blockedPaths":1,"achievements":["RUNNER"]},"isConnected":true,"hasLeft":false,"scoreBreakdown":{"treasurePoints":37,"achievementPoints":5}}]}}
                 """,
                 new GameOver(new GameOver.GameOverData(
-                    "TIME_UP", "p-102",
+                    GameOverReason.TIME_UP, "p-102",
                     List.of(new GameOver.GameOverData.Ranking(
                         1, "p-102", "Bob", 42,
-                        new GameOver.GameOverData.Stats(10, 5, 3, 1, List.of("RUNNER"))))))
+                        new GameOver.GameOverData.Stats(10, 5, 3, 1, List.of("RUNNER")),
+                        true, false,
+                        new GameOver.GameOverData.ScoreBreakdown(37, 5)))))
             ),
             new MessageCase(
                 "RematchStatus",
@@ -341,6 +383,18 @@ public class WSServerMessageSerializationTest {
                 """
             ),
             new InvalidMessageCase(
+                "LobbySettingsWithoutLimits",
+                """
+                {"type":"LOBBY_SETTINGS","data":{"settings":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSeconds":60,"bonusSpawnInterval":120},"defaults":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSeconds":60,"bonusSpawnInterval":120}}}
+                """
+            ),
+            new InvalidMessageCase(
+                "GameStartedWithoutSpareTile",
+                """
+                {"type":"GAME_STARTED","data":{"rows":7,"cols":7,"gameEndTime":"2026-12-09T19:00:30Z"}}
+                """
+            ),
+            new InvalidMessageCase(
                 "LobbyStateWithoutCanStart",
                 """
                 {"type":"LOBBY_STATE","data":{"players":[]}}
@@ -353,9 +407,21 @@ public class WSServerMessageSerializationTest {
                 """
             ),
             new InvalidMessageCase(
-                "TreasureFoundWithUnknownTreasureType",
+                "TimeoutWarningWithOldCountDownSeconds",
+                """
+                {"type":"TIMEOUT_WARNING","data":{"playerId":"p-101","countDownSeconds":3}}
+                """
+            ),
+            new InvalidMessageCase(
+                "TreasureFoundWithTreasureIdAsString",
                 """
                 {"type":"TREASURE_FOUND","data":{"playerId":"p-101","treasureId":"TREASURE_25","treasureName":"Goldene Krone","pointsAwarded":10}}
+                """
+            ),
+            new InvalidMessageCase(
+                "GameOverWithTypoInReason",
+                """
+                {"type":"GAME_OVER","data":{"reason":"TIME_UPP","winnerPlayerId":"p-102","ranking":[{"rank":1,"playerId":"p-102","username":"Bob","totalScore":42,"stats":{"stepsTaken":10,"tilesPushed":5,"treasuresCollected":3,"blockedPaths":1,"achievements":[]},"isConnected":true,"hasLeft":false,"scoreBreakdown":{"treasurePoints":37,"achievementPoints":5}}]}}
                 """
             ),
             new InvalidMessageCase(
@@ -404,15 +470,63 @@ public class WSServerMessageSerializationTest {
             () -> objectMapper.readValue(testCase.json(), WSServerSendable.class));
     }
 
-    // Helpers to keep the GameStateUpdate cases readable
+    // Helpers to keep the cases above readable
+
+    private static GameSettings gameSettings() {
+        return new GameSettings(new GameSettings.BoardSize(7, 7), 4, 6, 1800, 60, 120);
+    }
+
+    private static LobbySettings.LobbySettingsData.GameSettingLimit settingLimit(int minimum, Integer maximum) {
+        LobbySettings.LobbySettingsData.GameSettingLimit limit =
+            new LobbySettings.LobbySettingsData.GameSettingLimit(minimum);
+        limit.setMaximum(maximum);
+        return limit;
+    }
+
+    private static Tile spareTile() {
+        return new Tile(List.of(Direction.UP, Direction.RIGHT), Rotation.ROTATION_90, false);
+    }
+
+    private static NextTreasure nextTreasure(Integer treasureId, String name, int remainingTreasureCount) {
+        NextTreasure.NextTreasureData data =
+            new NextTreasure.NextTreasureData(remainingTreasureCount);
+        data.setTreasureId(treasureId);
+        data.setName(name);
+        return new NextTreasure(data);
+    }
+
+    private static BonusUsed.Details beamDetails() {
+        BonusUsed.Details details = new BonusUsed.Details();
+        details.setTargetCoordinates(new Coordinates(0, 2));
+        return details;
+    }
+
+    private static BonusUsed.Details pushTwiceDetails() {
+        BonusUsed.Details details = new BonusUsed.Details();
+        details.setPushes(List.of(
+            new Push(1, 0, Rotation.ROTATION_90, Direction.RIGHT),
+            new Push(1, 6, Rotation.ROTATION_180, Direction.LEFT)));
+        return details;
+    }
+
+    private static BonusUsed bonusUsed(BonusType bonusType, BonusUsed.Details details) {
+        return new BonusUsed(new BonusUsed.BonusUsedData("p-101", bonusType, details));
+    }
+
+    private static PlayerUpdated playerUpdated(String playerId, Boolean isAiControlled, Boolean isConnected) {
+        PlayerUpdated.PlayerUpdatedData data = new PlayerUpdated.PlayerUpdatedData(playerId);
+        data.setIsAiControlled(isAiControlled);
+        data.setIsConnected(isConnected);
+        return new PlayerUpdated(data);
+    }
 
     private static GameStateUpdate.GameStateUpdateData.Player playerAtHome() {
         GameStateUpdate.GameStateUpdateData.Player player =
             new GameStateUpdate.GameStateUpdateData.Player(
                 "p-101", "Alice", PlayerColor.RED,
-                new GameStateUpdate.GameStateUpdateData.Position(0, 0),
+                new Coordinates(0, 0),
                 6, List.of(BonusType.BEAM), true, false, false);
-        player.setCurrentPosition(new GameStateUpdate.GameStateUpdateData.Position(0, 0));
+        player.setCurrentPosition(new Coordinates(0, 0));
         return player;
     }
 
@@ -420,26 +534,21 @@ public class WSServerMessageSerializationTest {
         // currentPosition stays null, the figure was removed from the board.
         return new GameStateUpdate.GameStateUpdateData.Player(
             "p-101", "Alice", PlayerColor.RED,
-            new GameStateUpdate.GameStateUpdateData.Position(0, 0),
+            new Coordinates(0, 0),
             6, List.of(), false, true, false);
     }
 
     private static GameStateUpdate gameStateUpdateWith(GameStateUpdate.GameStateUpdateData.Player player) {
-        GameStateUpdate.GameStateUpdateData.Tile tile =
-            new GameStateUpdate.GameStateUpdateData.Tile(
-                List.of(Direction.UP, Direction.RIGHT), Rotation.ROTATION_90, true);
-        GameStateUpdate.GameStateUpdateData.Tile spareTile =
-            new GameStateUpdate.GameStateUpdateData.Tile(
-                List.of(Direction.UP, Direction.RIGHT), Rotation.ROTATION_90, false);
+        Tile tile = new Tile(List.of(Direction.UP, Direction.RIGHT), Rotation.ROTATION_90, true);
         GameStateUpdate.GameStateUpdateData.Board board =
             new GameStateUpdate.GameStateUpdateData.Board(3, 3,
                 List.of(List.of(tile, tile, tile), List.of(tile, tile, tile), List.of(tile, tile, tile)),
-                spareTile);
+                spareTile());
         GameStateUpdate.GameStateUpdateData.CurrentTurnInfo currentTurnInfo =
             new GameStateUpdate.GameStateUpdateData.CurrentTurnInfo(
                 "p-101", TurnState.WAITING_FOR_PUSH,
                 OffsetDateTime.parse("2026-12-09T18:00:30Z"),
-                List.of(new GameStateUpdate.GameStateUpdateData.Position(0, 1)), 1);
+                List.of(new Coordinates(0, 1)), 1);
         GameStateUpdate.GameStateUpdateData data =
             new GameStateUpdate.GameStateUpdateData(board, List.of(player), currentTurnInfo);
         return new GameStateUpdate(data);

@@ -3,6 +3,7 @@ package edu.mci.labgroup3.common.protocol.messages;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+import edu.mci.labgroup3.common.protocol.messages.ws_server.AchievementCatalog;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.AchievementUnlocked;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.BonusCollected;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.BonusSpawned;
@@ -12,6 +13,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_server.GameError;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameOver;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStarted;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStateUpdate;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbySettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.NextTreasure;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.PlayerDisconnected;
@@ -30,7 +32,9 @@ import edu.mci.labgroup3.common.protocol.messages.ws_server.TreasureFound;
 @JsonSubTypes({
     @JsonSubTypes.Type(value = ServerInfo.class, name = ServerInfo.TYPE),
     @JsonSubTypes.Type(value = ConnectAck.class, name = ConnectAck.TYPE),
+    @JsonSubTypes.Type(value = LobbySettings.class, name = LobbySettings.TYPE),
     @JsonSubTypes.Type(value = LobbyState.class, name = LobbyState.TYPE),
+    @JsonSubTypes.Type(value = AchievementCatalog.class, name = AchievementCatalog.TYPE),
     @JsonSubTypes.Type(value = GameStarted.class, name = GameStarted.TYPE),
     @JsonSubTypes.Type(value = NextTreasure.class, name = NextTreasure.TYPE),
     @JsonSubTypes.Type(value = GameStateUpdate.class, name = GameStateUpdate.TYPE),

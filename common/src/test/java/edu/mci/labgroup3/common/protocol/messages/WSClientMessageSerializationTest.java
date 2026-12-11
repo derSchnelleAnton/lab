@@ -13,6 +13,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import edu.mci.labgroup3.common.model.BonusType;
 import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.Rotation;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.EmptyData;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.Connect;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.Disconnect;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.MoveFigure;
@@ -21,6 +24,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_client.PushTile;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.RematchRequest;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.SetAIMode;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.StartGame;
+import edu.mci.labgroup3.common.protocol.messages.ws_client.UpdateLobbySettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.UseBonus;
 
 import tools.jackson.core.JacksonException;
@@ -65,22 +69,21 @@ public class WSClientMessageSerializationTest {
                 """
                 {"type":"DISCONNECT","data":{}}
                 """,
-                new Disconnect(new Disconnect.DisconnectData())
+                new Disconnect(new EmptyData())
             ),
             new MessageCase(
                 "MoveFigure",
                 """
                 {"type":"MOVE_FIGURE","data":{"targetCoordinates":{"row":1,"column":2}}}
                 """,
-                new MoveFigure(new MoveFigure.MoveFigureData(
-                    new MoveFigure.MoveFigureData.TargetCoordinates(1, 2)))
+                new MoveFigure(new MoveFigure.MoveFigureData(new Coordinates(1, 2)))
             ),
             new MessageCase(
                 "PassMove",
                 """
                 {"type":"PASS_MOVE","data":{}}
                 """,
-                new PassMove(new PassMove.PassMoveData())
+                new PassMove(new EmptyData())
             ),
             new MessageCase(
                 "PushTile",
@@ -106,10 +109,17 @@ public class WSClientMessageSerializationTest {
             new MessageCase(
                 "StartGame",
                 """
-                {"type":"START_GAME","data":{"maxPlayers":4,"treasureCardCount":24,"gameDurationInSeconds":1800,"turnTimeoutInSecond":60,"bonusSpawnInterval":120,"boardSize":{"rows":7,"cols":7}}}
+                {"type":"START_GAME","data":{}}
                 """,
-                new StartGame(new StartGame.StartGameData(
-                    4, 24, 1800, 60, 120, new StartGame.StartGameData.BoardSize(7, 7)))
+                new StartGame(new EmptyData())
+            ),
+            new MessageCase(
+                "UpdateLobbySettings",
+                """
+                {"type":"UPDATE_LOBBY_SETTINGS","data":{"settings":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSeconds":60,"bonusSpawnInterval":120}}}
+                """,
+                new UpdateLobbySettings(new UpdateLobbySettings.UpdateLobbySettingsData(
+                    new GameSettings(new GameSettings.BoardSize(7, 7), 4, 6, 1800, 60, 120)))
             ),
             new MessageCase(
                 "UseBonus",
@@ -118,8 +128,7 @@ public class WSClientMessageSerializationTest {
                 """,
                 new UseBonus(new UseBonus.UseBonusData(
                     BonusType.BEAM,
-                    new UseBonus.UseBonusData.Params(
-                        new UseBonus.UseBonusData.Params.TargetCoordinates(0, 0))))
+                    new UseBonus.UseBonusData.Params(new Coordinates(0, 0))))
             )
         );
     }
@@ -173,6 +182,18 @@ public class WSClientMessageSerializationTest {
                 "StartGameWithLowercaseType",
                 """
                 {"type":"start_game","data":{}}
+                """
+            ),
+            new InvalidMessageCase(
+                "UpdateLobbySettingsWithoutSettings",
+                """
+                {"type":"UPDATE_LOBBY_SETTINGS","data":{}}
+                """
+            ),
+            new InvalidMessageCase(
+                "UpdateLobbySettingsWithUnknownProperty",
+                """
+                {"type":"UPDATE_LOBBY_SETTINGS","data":{"settings":{"boardSize":{"rows":7,"cols":7},"maxPlayers":4,"treasureCardCount":6,"gameDurationInSeconds":1800,"turnTimeoutInSecond":60,"bonusSpawnInterval":120}}}
                 """
             )
         );

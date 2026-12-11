@@ -11,6 +11,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_client.PushTile;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.RematchRequest;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.SetAIMode;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.StartGame;
+import edu.mci.labgroup3.common.protocol.messages.ws_client.UpdateLobbySettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_client.UseBonus;
 
 @JsonTypeInfo(
@@ -28,6 +29,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_client.UseBonus;
     @JsonSubTypes.Type(value = RematchRequest.class, name = RematchRequest.TYPE),
     @JsonSubTypes.Type(value = SetAIMode.class, name = SetAIMode.TYPE),
     @JsonSubTypes.Type(value = StartGame.class, name = StartGame.TYPE),
+    @JsonSubTypes.Type(value = UpdateLobbySettings.class, name = UpdateLobbySettings.TYPE),
     @JsonSubTypes.Type(value = UseBonus.class, name = UseBonus.TYPE)
 })
 public interface WSClientSendable extends Sendable {

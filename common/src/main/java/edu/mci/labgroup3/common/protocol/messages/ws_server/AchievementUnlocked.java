@@ -15,7 +15,7 @@ public class AchievementUnlocked implements WSServerSendable {
     @Data
     public static class AchievementUnlockedData {
         @NonNull private String playerId;
-        @NonNull private String achievement; // Not an enum; can be specified by each team
+        @NonNull private String achievement; // Not an enum; can be specified in achievement catalog
         @NonNull private String description;
         @NonNull private Integer points;
     }

@@ -1,10 +1,11 @@
 package edu.mci.labgroup3.common.protocol.messages.ws_server;
 
-import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
 import lombok.Data;
 import lombok.NonNull;
 
-@Data 
+import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+
+@Data
 public class TimeoutWarning implements WSServerSendable {
     public static final String TYPE = "TIMEOUT_WARNING";
 
@@ -14,6 +15,6 @@ public class TimeoutWarning implements WSServerSendable {
     @Data
     public static class TimeoutWarningData {
         @NonNull private String playerId;
-        @NonNull private Integer countDownSeconds;
+        @NonNull private Integer countdownSeconds;
     }
 }

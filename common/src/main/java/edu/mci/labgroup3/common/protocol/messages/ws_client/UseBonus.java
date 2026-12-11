@@ -4,8 +4,9 @@ import lombok.Data;
 import lombok.NonNull;
 import edu.mci.labgroup3.common.model.BonusType;
 import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 
-@Data 
+@Data
 public class UseBonus implements WSClientSendable {
     public static final String TYPE = "USE_BONUS";
 
@@ -16,17 +17,10 @@ public class UseBonus implements WSClientSendable {
     public static class UseBonusData {
         @NonNull private BonusType bonusType;
         @NonNull private Params params;
-        
+
         @Data
         public static class Params {
-            @NonNull private TargetCoordinates targetCoordinates;
-
-            @Data
-            public static class TargetCoordinates {
-                @NonNull private Integer row;
-                @NonNull private Integer column;
-            }
+            @NonNull private Coordinates targetCoordinates;
         }
     }
-
 }

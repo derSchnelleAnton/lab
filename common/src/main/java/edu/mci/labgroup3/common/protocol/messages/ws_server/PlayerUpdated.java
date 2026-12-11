@@ -1,10 +1,13 @@
 package edu.mci.labgroup3.common.protocol.messages.ws_server;
 
-import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import lombok.Data;
 import lombok.NonNull;
 
-@Data 
+import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+
+@Data
 public class PlayerUpdated implements WSServerSendable {
     public static final String TYPE = "PLAYER_UPDATED";
 
@@ -12,9 +15,10 @@ public class PlayerUpdated implements WSServerSendable {
     @NonNull private PlayerUpdatedData data;
 
     @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class PlayerUpdatedData {
         @NonNull private String playerId;
-        @NonNull private Boolean isAiControlled;
-        @NonNull private Boolean isConnected;
+        private Boolean isAiControlled;
+        private Boolean isConnected;
     }
 }

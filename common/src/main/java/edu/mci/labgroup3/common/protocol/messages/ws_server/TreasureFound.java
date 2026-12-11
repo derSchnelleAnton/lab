@@ -1,11 +1,11 @@
 package edu.mci.labgroup3.common.protocol.messages.ws_server;
 
-import edu.mci.labgroup3.common.model.TreasureType;
-import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
 import lombok.Data;
 import lombok.NonNull;
 
-@Data 
+import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+
+@Data
 public class TreasureFound implements WSServerSendable {
     public static final String TYPE = "TREASURE_FOUND";
 
@@ -15,7 +15,7 @@ public class TreasureFound implements WSServerSendable {
     @Data
     public static class TreasureFoundData {
         @NonNull private String playerId;
-        @NonNull private TreasureType treasureId;
+        @NonNull private Integer treasureId; // common treasure id 0-23
         @NonNull private String treasureName;
         @NonNull private Integer pointsAwarded;
     }
