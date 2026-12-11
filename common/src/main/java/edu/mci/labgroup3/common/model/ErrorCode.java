@@ -1,0 +1,34 @@
+package edu.mci.labgroup3.common.model;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+
+public enum ErrorCode {
+    GENERAL_ERROR("GENERAL_ERROR"),
+    INVALID_COMMAND("INVALID_COMMAND"),
+    PLAYER_NOT_CONNECTED("PLAYER_NOT_CONNECTED"),
+    NOT_YOUR_TURN("NOT_YOUR_TURN"),
+    INVALID_TURN_PHASE("INVALID_TURN_PHASE"),
+    INVALID_PUSH("INVALID_PUSH"),
+    TARGET_UNREACHABLE("TARGET_UNREACHABLE"),
+    POSITION_OCCUPIED("POSITION_OCCUPIED"),
+    REVERSING_PATH_FORBIDDEN("REVERSING_PATH_FORBIDDEN"),
+    BONUS_NOT_AVAILABLE("BONUS_NOT_AVAILABLE"),
+    INVALID_BONUS_TARGET("INVALID_BONUS_TARGET"),
+    LOBBY_FULL("LOBBY_FULL"),
+    USERNAME_TAKEN("USERNAME_TAKEN"),
+    GAME_ALREADY_STARTED("GAME_ALREADY_STARTED"),
+    NOT_ADMIN("NOT_ADMIN"),
+    NOT_ENOUGH_PLAYERS("NOT_ENOUGH_PLAYERS"),
+    INVALID_CONFIG("INVALID_CONFIG");
+
+    private final String code;
+
+    ErrorCode(String code) {
+        this.code = code;
+    }
+
+    @JsonValue
+    public String getCode() {
+        return this.code;
+    }
+}
