@@ -5,6 +5,6 @@ import edu.mci.labgroup3.common.protocol.messages.RESTSendable;
 /**
  * @apiNote This message is empty
  */
-public class DelistServerRequest implements RESTSendable {
+public record DelistServerRequest() implements RESTSendable {
 
 }

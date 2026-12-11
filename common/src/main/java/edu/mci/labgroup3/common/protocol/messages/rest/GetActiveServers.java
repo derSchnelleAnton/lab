@@ -5,6 +5,6 @@ import edu.mci.labgroup3.common.protocol.messages.RESTSendable;
 /**
  * @apiNote This message is empty
  */
-public class GetActiveServers implements RESTSendable {
+public record GetActiveServers() implements RESTSendable {
     
 }
