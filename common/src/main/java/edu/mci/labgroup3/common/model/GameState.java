@@ -1,8 +1,20 @@
 package edu.mci.labgroup3.common.model;
 
-// Just an example enum
+import com.fasterxml.jackson.annotation.JsonValue;
+
 public enum GameState {
-    MODEL,
-    RUNNING,
-    FINISHED
+    UNKNOWN("UNKNOWN"),
+    LOBBY("LOBBY"),
+    RUNNING("RUNNING");
+
+    private final String code;
+
+    GameState(String code) {
+        this.code = code;
+    }
+
+    @JsonValue 
+    public String getCode() {
+        return this.code;
+    }
 }
