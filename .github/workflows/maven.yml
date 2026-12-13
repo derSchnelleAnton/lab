@@ -19,6 +19,11 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    # The dependency graph submission needs write access to the repository contents;
+    # without this the GITHUB_TOKEN is read-only and the step fails with HTTP 403.
+    permissions:
+      contents: write
+
     steps:
     - uses: actions/checkout@v4
     - name: Set up JDK 17
