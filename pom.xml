@@ -61,4 +61,28 @@
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
+    
+    <!-- To run lombok as annotation processor -->
+    <build>
+        <!-- Pin plugin versions: without an explicit version Maven resolves the
+            newest release, which may not match the Vaadin version of this project. -->
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>com.vaadin</groupId>
+                    <artifactId>vaadin-maven-plugin</artifactId>
+                    <version>${vaadin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <proc>full</proc>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
