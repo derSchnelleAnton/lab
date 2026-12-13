@@ -20,6 +20,19 @@
             <groupId>edu.mci.labgroup3</groupId>
             <artifactId>common</artifactId>
         </dependency>
+        <!-- Message factories -->
+        <dependency>
+            <groupId>edu.mci.labgroup3</groupId>
+            <artifactId>common</artifactId>
+            <version>${project.version}</version>
+            <classifier>tests</classifier>
+            <scope>test</scope>
+        </dependency>
+        <!-- WebSocket client  -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-spring-boot-starter</artifactId>
@@ -32,14 +45,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- dependency for tests --> 
-        <dependency>
-            <groupId>edu.mci.labgroup3</groupId>
-            <artifactId>common</artifactId>
-            <version>${project.version}</version>
-            <classifier>tests</classifier>
             <scope>test</scope>
         </dependency>
     </dependencies>
