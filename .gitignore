@@ -53,3 +53,5 @@ out/
 .DS_Store
 
 HELP.md
+
+.env
