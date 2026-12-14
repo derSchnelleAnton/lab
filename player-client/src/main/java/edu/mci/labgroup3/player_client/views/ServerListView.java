@@ -1,18 +1,20 @@
 package edu.mci.labgroup3.player_client.views;
 
-import java.util.List;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-
 import edu.mci.labgroup3.common.model.GameState;
 import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
+import edu.mci.labgroup3.player_client.service.DirectoryServerException;
+import edu.mci.labgroup3.player_client.service.PlayerClientRestService;
+
+import java.util.List;
 
 @Route("")
 @PageTitle("Server auswählen")
@@ -21,8 +23,11 @@ public class ServerListView extends VerticalLayout {
     private final Grid<GetActiveServersResponse> serverGrid =
             new Grid<>(GetActiveServersResponse.class, false);
     private final Button selectButton = new Button("Spielserver auswählen");
+    private final PlayerClientRestService playerClientRestService;
 
-    public ServerListView() {
+    public ServerListView(PlayerClientRestService playerClientRestService) {
+        this.playerClientRestService = playerClientRestService;
+
         configureLayout();
         configureGrid();
         configureButton();
@@ -46,7 +51,7 @@ public class ServerListView extends VerticalLayout {
         serverGrid.setSelectionMode(Grid.SelectionMode.SINGLE);
         serverGrid.setEmptyStateText("Keine Server verfügbar.");
         serverGrid.setAllRowsVisible(true);
-        serverGrid.setWidth("60%");
+        serverGrid.setWidth("50%");
         serverGrid.getStyle().set("margin", "0 auto");
 
         serverGrid.addSelectionListener(event ->
@@ -61,10 +66,13 @@ public class ServerListView extends VerticalLayout {
     }
 
     private void loadServers() {
-        // TODO: replace with the REST client call for GET /api/servers
-        serverGrid.setItems(List.of(
-                new GetActiveServersResponse("s-1", "Gameserver Group 3", "localhost", 9000L, 4, 1, GameState.LOBBY),
-                new GetActiveServersResponse("s-2", "Testserver", "localhost", 9001L, 4, 3, GameState.RUNNING)));
+        try {
+            List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
+            serverGrid.setItems(servers);
+        } catch (DirectoryServerException ex) {
+            Notification.show("Die verfügbaren Server konnten nicht geladen werden: " + ex.getMessage());
+        }
+
     }
 
     private void onServerSelected(GetActiveServersResponse server) {
