@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +26,7 @@ class TileTest {
     private static final List<Direction> STRAIGHT = List.of(Direction.UP, Direction.DOWN);
     private static final Treasure TREASURE = new Treasure(0, "Owl");
     private static final Treasure NO_TREASURE = null;
-    private static final BonusType NO_BONUS = null;
+    private static final Bonus NO_BONUS = null;
 
     // --- entrances ---
 
@@ -43,7 +45,8 @@ class TileTest {
     void acceptsUniqueEntrances(List<Direction> entrances) {
         Tile tile = new Tile(entrances, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false);
 
-        assertEquals(entrances, tile.getEntrances());
+        assertEquals(entrances.size(), tile.getEntrances().size());
+        assertEquals(Set.copyOf(entrances), Set.copyOf(tile.getEntrances()));
     }
 
     static Stream<List<Direction>> duplicateEntrances() {
@@ -61,6 +64,50 @@ class TileTest {
             () -> new Tile(entrances, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false));
     }
 
+    @Test
+    @DisplayName("FA-08: tile rejects null entrances")
+    void rejectsNullEntrances() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new Tile(null, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false));
+    }
+
+    static Stream<List<Direction>> tooFewEntrances() {
+        return Stream.of(
+            List.of(),
+            List.of(Direction.UP)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tooFewEntrances")
+    @DisplayName("FA-08: tile rejects fewer than two entrances")
+    void rejectsTooFewEntrances(List<Direction> entrances) {
+        assertThrows(IllegalArgumentException.class,
+            () -> new Tile(entrances, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false));
+    }
+
+    // --- immutability ---
+
+    @Test
+    @DisplayName("FA-08: changing the input list does not change the tile")
+    void isNotAffectedByChangesToInputList() {
+        List<Direction> input = new ArrayList<>(STRAIGHT);
+        Tile tile = new Tile(input, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false);
+
+        input.add(Direction.LEFT);
+
+        assertEquals(Set.copyOf(STRAIGHT), Set.copyOf(tile.getEntrances()));
+    }
+
+    @Test
+    @DisplayName("FA-08: entrances of a tile cannot be modified")
+    void exposesUnmodifiableEntrances() {
+        Tile tile = new Tile(STRAIGHT, Rotation.ROTATION_0, NO_TREASURE, NO_BONUS, false);
+
+        assertThrows(UnsupportedOperationException.class,
+            () -> tile.getEntrances().add(Direction.LEFT));
+    }
+
     // --- rotation ---
 
     @ParameterizedTest(name = "rotation {0}")
@@ -72,12 +119,11 @@ class TileTest {
         assertEquals(quarterTurns, tile.getRotation().getQuarterTurns());
     }
 
-    // Tile takes the Rotation enum, so an invalid number is already rejected during conversion.
-    @ParameterizedTest(name = "rotation {0}")
-    @ValueSource(ints = {-1, 4})
-    @DisplayName("FA-08: rotation outside 0 to 3 is rejected")
-    void rejectsInvalidRotation(int quarterTurns) {
-        assertThrows(IllegalArgumentException.class, () -> Rotation.fromQuarterTurns(quarterTurns));
+    @Test
+    @DisplayName("FA-08: tile rejects null rotation")
+    void rejectsNullRotation() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new Tile(STRAIGHT, null, NO_TREASURE, NO_BONUS, false));
     }
 
     // --- isFixed ---
@@ -115,9 +161,9 @@ class TileTest {
     @EnumSource(BonusType.class)
     @DisplayName("FA-08: tile may carry only a bonus")
     void acceptsOnlyBonus(BonusType bonus) {
-        Tile tile = new Tile(STRAIGHT, Rotation.ROTATION_0, NO_TREASURE, bonus, false);
+        Tile tile = new Tile(STRAIGHT, Rotation.ROTATION_0, NO_TREASURE, new Bonus(bonus), false);
 
-        assertEquals(Optional.of(bonus), tile.getBonus());
+        assertEquals(Optional.of(new Bonus(bonus)), tile.getBonus());
         assertTrue(tile.getTreasure().isEmpty());
     }
 
@@ -126,6 +172,6 @@ class TileTest {
     @DisplayName("FA-08: tile rejects treasure and bonus at the same time")
     void rejectsTreasureTogetherWithBonus(BonusType bonus) {
         assertThrows(IllegalArgumentException.class,
-            () -> new Tile(STRAIGHT, Rotation.ROTATION_0, TREASURE, bonus, false));
+            () -> new Tile(STRAIGHT, Rotation.ROTATION_0, TREASURE, new Bonus(bonus), false));
     }
 }
