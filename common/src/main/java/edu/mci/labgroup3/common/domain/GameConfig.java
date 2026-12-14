@@ -19,6 +19,8 @@ public record GameConfig(
         int bonusSpawnInterval) {
 
     private static final int MIN_DIMENSION = 3;
+    // Our own limit: the protocol's BoardDimension has no upper bound, so do not apply
+    // this check to boards received from other servers.
     private static final int MAX_DIMENSION = 15;
     private static final int MIN_PLAYERS = 2;
     private static final int MAX_PLAYERS = 4;
