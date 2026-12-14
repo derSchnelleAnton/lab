@@ -1,27 +1,29 @@
 package edu.mci.labgroup3.common.domain;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.Rotation;
-import edu.mci.labgroup3.common.protocol.messages.shared_components.Push;
 
 /**
  * Domain representation of the labyrinth board.
- * Created via {@link #createInitial(int, int)}; mutated by push and move operations.
+ * Immutable; created via {@link #createInitial(int, int)}.
  */
-public class Board {
+public final class Board {
 
     private static final int MIN_DIMENSION = 3;
+    // Our own limit: the protocol's BoardDimension has no upper bound, so do not apply
+    // this check to boards received from other servers.
     private static final int MAX_DIMENSION = 15;
 
     private final int rows;
     private final int cols;
     private final List<List<Tile>> tiles;
     private final Tile spareTile;
-    private Push lastPush;
+    private final Push lastPush;
 
     private Board(int rows, int cols, List<List<Tile>> tiles, Tile spareTile) {
         this.rows = rows;
@@ -35,6 +37,11 @@ public class Board {
      * Creates a valid initial board with the given odd dimensions (3–15).
      * Corner tiles are L-shaped, other fixed tiles are T-shaped,
      * mobile tiles vary. No lastPush is set.
+     *
+     * @param rows number of rows, odd and between 3 and 15
+     * @param cols number of columns, odd and between 3 and 15
+     * @return a new board in its start state
+     * @throws IllegalArgumentException if rows or cols is even or outside 3 to 15
      */
     public static Board createInitial(int rows, int cols) {
         validateDimension(rows);
@@ -100,9 +107,17 @@ public class Board {
         } else if (col == cols - 1) {
             entrances = List.of(Direction.UP, Direction.DOWN, Direction.LEFT);
         } else {
-            entrances = List.of(Direction.UP, Direction.LEFT, Direction.RIGHT);
+            entrances = innerEntrances(row, col);
         }
         return new Tile(entrances, Rotation.ROTATION_0, null, null, true);
+    }
+
+    /** Inner T-shaped tiles take turns in which side is closed. */
+    private static List<Direction> innerEntrances(int row, int col) {
+        Direction[] sides = Direction.values();
+        // Fixed tiles are two fields apart, hence the halved indices.
+        Direction closed = sides[(2 * (row / 2 - 1) + col / 2 - 1) % sides.length];
+        return Arrays.stream(sides).filter(side -> side != closed).toList();
     }
 
     /** Mobile tiles vary by position to produce a mix of shapes. */

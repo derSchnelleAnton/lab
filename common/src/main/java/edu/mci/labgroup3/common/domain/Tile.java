@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
-import edu.mci.labgroup3.common.model.BonusType;
 import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.Rotation;
 
@@ -14,21 +13,38 @@ import edu.mci.labgroup3.common.model.Rotation;
  */
 public final class Tile {
 
+    private static final int MIN_ENTRANCES = 2;
+
     private final List<Direction> entrances;
     private final Rotation rotation;
     private final Treasure treasure;
-    private final BonusType bonus;
+    private final Bonus bonus;
     private final boolean fixed;
 
     /**
-     * @param entrances unique open sides; duplicates are rejected
+     * Creates a tile.
+     *
+     * @param entrances at least two unique open sides
      * @param rotation  display-only value; entrances are authoritative
      * @param treasure  null if none
      * @param bonus     null if none; treasure and bonus are mutually exclusive
      * @param isFixed   true for tiles that cannot be pushed out of the board
+     * @throws IllegalArgumentException if entrances or rotation is null, if there are fewer than
+     *                                  two or duplicate entrances, or if the tile has both a
+     *                                  treasure and a bonus
      */
     public Tile(List<Direction> entrances, Rotation rotation,
-                Treasure treasure, BonusType bonus, boolean isFixed) {
+                Treasure treasure, Bonus bonus, boolean isFixed) {
+        if (entrances == null) {
+            throw new IllegalArgumentException("Entrances must not be null");
+        }
+        if (rotation == null) {
+            throw new IllegalArgumentException("Rotation must not be null");
+        }
+        if (entrances.size() < MIN_ENTRANCES) {
+            throw new IllegalArgumentException(
+                    "A tile needs at least " + MIN_ENTRANCES + " entrances, got: " + entrances);
+        }
         if (new HashSet<>(entrances).size() != entrances.size()) {
             throw new IllegalArgumentException("Duplicate entrances: " + entrances);
         }
@@ -58,7 +74,7 @@ public final class Tile {
         return Optional.ofNullable(treasure);
     }
 
-    public Optional<BonusType> getBonus() {
+    public Optional<Bonus> getBonus() {
         return Optional.ofNullable(bonus);
     }
 }
