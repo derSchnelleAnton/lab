@@ -9,6 +9,10 @@ package edu.mci.labgroup3.common.domain;
  * <p>bonusSpawnInterval is measured in rounds, not seconds (see asyncapi.yaml).
  * The default value of 3 is preliminary and subject to team agreement.
  *
+ * <p>The protocol leaves the meaning of 0 open for turnTimeoutInSeconds and bonusSpawnInterval.
+ * We define 0 as "unlimited" (like gameDurationInSeconds) and "no bonuses", so callers must not
+ * compute {@code round % bonusSpawnInterval} or start a turn timer without checking for 0 first.
+ *
  * <p>Implements FA-02, FA-12, FA-22, FA-23, FA-24.
  *
  * @param rows                  number of board rows, odd, 3 to 15
@@ -16,10 +20,8 @@ package edu.mci.labgroup3.common.domain;
  * @param maxPlayers            maximum number of players, 2 to 4
  * @param treasureCardCount     treasure cards per player, at least 0
  * @param gameDurationInSeconds game duration in seconds, 0 = unlimited
- * @param turnTimeoutInSeconds  time limit per turn in seconds; 0 is accepted but its meaning
- *                              is not defined by the protocol (see TODO in the constructor)
- * @param bonusSpawnInterval    rounds between bonus spawns; 0 is accepted but its meaning
- *                              is not defined by the protocol (see TODO in the constructor)
+ * @param turnTimeoutInSeconds  time limit per turn in seconds, 0 = unlimited
+ * @param bonusSpawnInterval    rounds between bonus spawns, 0 = no bonuses
  */
 public record GameConfig(
         int rows,
@@ -81,15 +83,11 @@ public record GameConfig(
                 "gameDurationInSeconds must not be negative, got: " + gameDurationInSeconds);
         }
 
-        // TODO: the protocol leaves the meaning of 0 open ("no time limit" or "turn ends
-        // immediately"). The FA-26 turn timer must handle 0 explicitly. Decide with the team.
         if (turnTimeoutInSeconds < 0) {
             throw new IllegalArgumentException(
                 "turnTimeoutInSeconds must not be negative, got: " + turnTimeoutInSeconds);
         }
 
-        // TODO: the protocol leaves the meaning of 0 open ("no bonuses" or "every round").
-        // Callers must handle 0 before computing round % bonusSpawnInterval (division by zero).
         if (bonusSpawnInterval < 0) {
             throw new IllegalArgumentException(
                 "bonusSpawnInterval must not be negative, got: " + bonusSpawnInterval);
