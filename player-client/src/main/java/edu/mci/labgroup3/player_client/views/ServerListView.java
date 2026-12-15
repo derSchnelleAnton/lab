@@ -13,9 +13,9 @@ import edu.mci.labgroup3.player_client.service.PlayerClientRestService;
 
 import java.util.List;
 
-/*
+/**
  * Basic view to list all available servers.
- */
+ **/
 @Route("")
 @PageTitle("Spielserver beitreten")
 public class ServerListView extends VerticalLayout {
