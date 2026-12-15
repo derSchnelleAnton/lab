@@ -30,6 +30,8 @@ class GameConfigTest {
 
     private static final int NO_TREASURES = 0;
     private static final int UNLIMITED = 0;
+    // Lower boundary without a defined meaning: the protocol leaves 0 open for turn timeout and bonus interval.
+    private static final int ZERO = 0;
     private static final int NEGATIVE = -1;
 
     // --- valid configuration ---
@@ -146,10 +148,26 @@ class GameConfigTest {
     }
 
     @Test
+    @DisplayName("FA-22: turnTimeoutInSeconds = 0 is accepted")
+    void acceptsZeroTurnTimeout() {
+        GameConfig config = configWithTiming(GAME_DURATION_IN_SECONDS, ZERO, BONUS_SPAWN_INTERVAL);
+
+        assertEquals(ZERO, config.turnTimeoutInSeconds());
+    }
+
+    @Test
     @DisplayName("FA-22: negative turnTimeoutInSeconds is rejected")
     void rejectsNegativeTurnTimeout() {
         assertThrows(IllegalArgumentException.class,
             () -> configWithTiming(GAME_DURATION_IN_SECONDS, NEGATIVE, BONUS_SPAWN_INTERVAL));
+    }
+
+    @Test
+    @DisplayName("FA-23: bonusSpawnInterval = 0 is accepted")
+    void acceptsZeroBonusSpawnInterval() {
+        GameConfig config = configWithTiming(GAME_DURATION_IN_SECONDS, TURN_TIMEOUT_IN_SECONDS, ZERO);
+
+        assertEquals(ZERO, config.bonusSpawnInterval());
     }
 
     @Test
