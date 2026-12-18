@@ -20,6 +20,7 @@ public class MainLayout extends AppLayout {
     private SideNav configureSideNav() {
         SideNav sideNav = new SideNav();
         sideNav.addItem(new SideNavItem(getTranslation("side-nav.join-server"), ServerListView.class, VaadinIcon.SERVER.create()));
+        sideNav.addItem(new SideNavItem(getTranslation("side-nav.settings"), ServerListView.class, VaadinIcon.COG.create()));
         return sideNav;
     }
 }
