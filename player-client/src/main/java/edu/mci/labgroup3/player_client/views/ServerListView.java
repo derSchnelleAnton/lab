@@ -1,22 +1,23 @@
 package edu.mci.labgroup3.player_client.views;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
-import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import edu.mci.labgroup3.common.model.GameState;
 import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
 import edu.mci.labgroup3.player_client.service.PlayerClientRestService;
+import edu.mci.labgroup3.player_client.views.layouts.MainLayout;
 
 import java.util.List;
 
 /**
- * Basic view to list all available servers.
+ * View to list all available servers.
  **/
-@Route("")
+@Route(value = "", layout = MainLayout.class)
 public class ServerListView extends VerticalLayout implements HasDynamicTitle {
 
     private final PlayerClientRestService playerClientRestService;
@@ -37,21 +38,52 @@ public class ServerListView extends VerticalLayout implements HasDynamicTitle {
         serverListGrid.addColumn(GetActiveServersResponse::name).setHeader(getTranslation("server-list-view.column.name"));
         serverListGrid.addColumn(server -> server.currentPlayers() + " / " + server.maxPlayers()).setHeader(getTranslation("server-list-view.column.players"));
         serverListGrid.addColumn(server -> toLabel(server.status())).setHeader(getTranslation("server-list-view.column.status"));
-
         serverListGrid.setSelectionMode(Grid.SelectionMode.SINGLE);
         serverListGrid.setEmptyStateText(getTranslation("server-list-view.empty"));
         serverListGrid.setAllRowsVisible(true);
-
         serverListGrid.addSelectionListener(event -> confirmSelectionButton.setEnabled(event.getFirstSelectedItem().isPresent()));
     }
 
     private void configureSelectionButton() {
         confirmSelectionButton.setEnabled(false);
-        confirmSelectionButton.addClickListener(event -> serverListGrid.asSingleSelect().getOptionalValue().ifPresent(this::onConfirmServerSelection));
+        confirmSelectionButton.addClickListener(event -> {
+            UI.getCurrent().navigate(UserLoginView.class);
+        });
     }
 
     private void loadServers() {
-        List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
+        // List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
+
+        List<GetActiveServersResponse> servers = List.of(
+                new GetActiveServersResponse(
+                        "server-001",
+                        "Survival Server",
+                        "192.168.1.100",
+                        25565L,
+                        4,
+                        1,
+                        GameState.LOBBY
+                ),
+                new GetActiveServersResponse(
+                        "server-002",
+                        "Creative Server",
+                        "192.168.1.101",
+                        25566L,
+                        4,
+                        2,
+                        GameState.RUNNING
+                ),
+                new GetActiveServersResponse(
+                        "server-003",
+                        "Minigames Server",
+                        "192.168.1.102",
+                        25567L,
+                        4,
+                        1,
+                        GameState.UNKNOWN
+                )
+        );
+
         serverListGrid.setItems(servers);
     }
 
@@ -59,12 +91,8 @@ public class ServerListView extends VerticalLayout implements HasDynamicTitle {
         return switch (status) {
             case LOBBY -> getTranslation("status.lobby");
             case RUNNING -> getTranslation("status.running");
-            case UNKNOWN -> getTranslation("status.unkown");
+            case UNKNOWN -> getTranslation("status.unknown");
         };
-    }
-
-    private void onConfirmServerSelection(GetActiveServersResponse server) {
-        Notification.show(getTranslation("server-list-view.notification.selected", server.name()));
     }
 
     @Override
