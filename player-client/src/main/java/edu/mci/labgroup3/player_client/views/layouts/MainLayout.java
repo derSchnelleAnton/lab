@@ -11,16 +11,15 @@ import edu.mci.labgroup3.player_client.views.ServerListView;
 
 @Layout
 public class MainLayout extends AppLayout {
-    private static final String APP_TITLE = "Das verrückte Labyrinth";
 
     public MainLayout() {
-        addToNavbar(new DrawerToggle(), new H1(APP_TITLE));
+        addToNavbar(new DrawerToggle(), new H1(getTranslation("app.title")));
         addToDrawer(configureSideNav());
     }
 
     private SideNav configureSideNav() {
         SideNav sideNav = new SideNav();
-        sideNav.addItem(new SideNavItem("Spielserver beitreten", ServerListView.class, VaadinIcon.SERVER.create()));
+        sideNav.addItem(new SideNavItem(getTranslation("side-nav.join-server"), ServerListView.class, VaadinIcon.SERVER.create()));
         return sideNav;
     }
 }
