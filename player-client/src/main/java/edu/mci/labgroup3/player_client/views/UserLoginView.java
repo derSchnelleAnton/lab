@@ -57,7 +57,6 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
         nameTextField.setClearButtonVisible(true);
         nameTextField.setMaxLength(NAME_MAX_LENGTH);
         nameTextField.setValueChangeMode(ValueChangeMode.LAZY);
-        // no setMinLength / setErrorMessage: isValidName() and errorLabel handle that
     }
 
     private void configureErrorLabel() {
@@ -79,7 +78,7 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
             if (!name.isBlank() && !valid) {
                 showError(getTranslation("user-login-view.text-field.name.error.message"));
             } else {
-                clearError(); // also removes old server errors as soon as the user types
+                clearError();
             }
             confirmNameButton.setEnabled(valid);
         });
@@ -115,7 +114,7 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
     private void showError(String message) {
         errorLabel.setText(message);
         errorLabel.setVisible(true);
-        nameTextField.setInvalid(true); // red border only, the text is in errorLabel
+        nameTextField.setInvalid(true);
     }
 
     private void clearError() {
