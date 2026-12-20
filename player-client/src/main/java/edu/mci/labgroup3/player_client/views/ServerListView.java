@@ -10,23 +10,27 @@ import com.vaadin.flow.router.Route;
 import edu.mci.labgroup3.common.model.GameState;
 import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
 import edu.mci.labgroup3.player_client.service.PlayerClientRestService;
+import edu.mci.labgroup3.player_client.session.ClientSession;
 import edu.mci.labgroup3.player_client.views.layouts.MainLayout;
 
 import java.util.List;
 
 /**
- * View to list all available servers.
+ * View to list all available servers (FA-04).
+ * Uses PlayerClientRestServices to get all available servers (SCH-V-02).
  **/
 @Route(value = "", layout = MainLayout.class)
 public class ServerListView extends VerticalLayout implements HasDynamicTitle {
 
     private final PlayerClientRestService playerClientRestService;
+    private final ClientSession clientSession;
 
     private final Grid<GetActiveServersResponse> serverListGrid = new Grid<>(GetActiveServersResponse.class, false);
     private final Button confirmSelectionButton = new Button(getTranslation("server-list-view.button.confirm"));
 
-    public ServerListView(PlayerClientRestService playerClientRestService) {
+    public ServerListView(PlayerClientRestService playerClientRestService, ClientSession clientSession) {
         this.playerClientRestService = playerClientRestService;
+        this.clientSession = clientSession;
 
         add(new H2(getTranslation("server-list-view.headline")), serverListGrid, confirmSelectionButton);
         configureServerListGrid();
@@ -46,11 +50,13 @@ public class ServerListView extends VerticalLayout implements HasDynamicTitle {
 
     private void configureSelectionButton() {
         confirmSelectionButton.setEnabled(false);
-        confirmSelectionButton.addClickListener(event -> {
+        confirmSelectionButton.addClickListener(_ -> {
+            serverListGrid.asSingleSelect().getOptionalValue().ifPresent(clientSession::setSelectedServer);
             UI.getCurrent().navigate(UserLoginView.class);
         });
     }
 
+    // Remove hard coded servers later!
     private void loadServers() {
         // List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
 
