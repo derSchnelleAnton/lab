@@ -55,41 +55,9 @@ public class ServerListView extends VerticalLayout implements HasDynamicTitle {
             UI.getCurrent().navigate(UserLoginView.class);
         });
     }
-
-    // Remove hard coded servers later!
+    
     private void loadServers() {
-        // List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
-
-        List<GetActiveServersResponse> servers = List.of(
-                new GetActiveServersResponse(
-                        "server-001",
-                        "Survival Server",
-                        "192.168.1.100",
-                        25565L,
-                        4,
-                        1,
-                        GameState.LOBBY
-                ),
-                new GetActiveServersResponse(
-                        "server-002",
-                        "Creative Server",
-                        "192.168.1.101",
-                        25566L,
-                        4,
-                        2,
-                        GameState.RUNNING
-                ),
-                new GetActiveServersResponse(
-                        "server-003",
-                        "Minigames Server",
-                        "192.168.1.102",
-                        25567L,
-                        4,
-                        1,
-                        GameState.UNKNOWN
-                )
-        );
-
+        List<GetActiveServersResponse> servers = playerClientRestService.getActiveServers();
         serverListGrid.setItems(servers);
     }
 
