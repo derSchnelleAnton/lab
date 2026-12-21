@@ -18,7 +18,7 @@ import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
 import edu.mci.labgroup3.player_client.service.PlayerClientWebsocketService;
 import edu.mci.labgroup3.player_client.session.ClientSession;
-import edu.mci.labgroup3.player_client.view.layouts.MainLayout;
+import edu.mci.labgroup3.player_client.view.layout.MainLayout;
 
 import java.util.Set;
 

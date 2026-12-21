@@ -1,4 +1,4 @@
-package edu.mci.labgroup3.player_client.view.layouts;
+package edu.mci.labgroup3.player_client.view.layout;
 
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;

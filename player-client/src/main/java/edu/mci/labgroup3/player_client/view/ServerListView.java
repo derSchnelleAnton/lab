@@ -11,7 +11,7 @@ import edu.mci.labgroup3.common.model.GameState;
 import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
 import edu.mci.labgroup3.player_client.service.PlayerClientRestService;
 import edu.mci.labgroup3.player_client.session.ClientSession;
-import edu.mci.labgroup3.player_client.view.layouts.MainLayout;
+import edu.mci.labgroup3.player_client.view.layout.MainLayout;
 
 import java.util.List;
 
