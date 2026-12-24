@@ -16,9 +16,10 @@ import com.vaadin.flow.router.Route;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.protocol.messages.rest.GetActiveServersResponse;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
-import edu.mci.labgroup3.player_client.service.PlayerClientWebsocketService;
 import edu.mci.labgroup3.player_client.session.ClientSession;
 import edu.mci.labgroup3.player_client.view.layout.MainLayout;
+import edu.mci.labgroup3.player_client.websocket.ConnectionListener;
+import edu.mci.labgroup3.player_client.websocket.PlayerClientWebsocketService;
 
 import java.util.Set;
 
@@ -39,15 +40,10 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
             ErrorCode.LOBBY_FULL.getCode(),
             ErrorCode.USERNAME_TAKEN.getCode(),
             ErrorCode.GAME_ALREADY_STARTED.getCode(),
-            PlayerClientWebsocketService.ERROR_CONNECTION_FAILED,
-            PlayerClientWebsocketService.ERROR_CONNECTION_CLOSED,
-            PlayerClientWebsocketService.ERROR_CONNECT_TIMEOUT,
-            PlayerClientWebsocketService.ERROR_SEND_FAILED,
-            PlayerClientWebsocketService.ERROR_INVALID_MESSAGE);
+            ErrorCode.GENERAL_ERROR.getCode());
 
     private final ClientSession clientSession;
     private final PlayerClientWebsocketService websocketService;
-
     private final TextField nameTextField = new TextField(getTranslation("user-login-view.text-field.name"));
     private final Button confirmNameButton = new Button(getTranslation("user-login-view.button.confirm"));
     private final HorizontalLayout inputLayout = new HorizontalLayout(nameTextField, confirmNameButton);
@@ -151,7 +147,7 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
         confirmNameButton.setEnabled(false);
         clearError();
 
-        websocketService.connect(server, username, new PlayerClientWebsocketService.ConnectionListener() {
+        websocketService.connect(server.host(), String.valueOf(server.port()), username, new ConnectionListener() {
             @Override
             public void onConnectAck(ConnectAck.ConnectAckData playerData) {
                 ui.access(() -> {
@@ -161,10 +157,10 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
             }
 
             @Override
-            public void onError(String code) {
+            public void onError(String errorCode) {
                 ui.access(() -> {
                     confirmNameButton.setEnabled(isValidName(nameTextField.getValue()));
-                    showError(getTranslation(toErrorMessageKey(code)));
+                    showError(getTranslation(toErrorMessageKey(errorCode)));
                 });
             }
         });
