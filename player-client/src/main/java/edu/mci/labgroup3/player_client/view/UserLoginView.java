@@ -35,7 +35,7 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
     private static final int NAME_MIN_LENGTH = 3;
     private static final int NAME_MAX_LENGTH = 20;
     private static final String ERROR_MESSAGE_KEY_PREFIX = "user-login-view.error.";
-    private static final String UNKNOWN_ERROR_MESSAGE_KEY = ERROR_MESSAGE_KEY_PREFIX + "UNKNOWN";
+    private static final String UNKNOWN_ERROR_MESSAGE_KEY = ERROR_MESSAGE_KEY_PREFIX + "GENERAL_ERROR";
     private static final Set<String> KNOWN_ERROR_CODES = Set.of(
             ErrorCode.LOBBY_FULL.getCode(),
             ErrorCode.USERNAME_TAKEN.getCode(),

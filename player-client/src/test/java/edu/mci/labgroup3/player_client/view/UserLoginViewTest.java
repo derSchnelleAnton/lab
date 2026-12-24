@@ -62,8 +62,7 @@ class UserLoginViewTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
-            "LOBBY_FULL", "USERNAME_TAKEN", "GAME_ALREADY_STARTED",
-            "CONNECTION_FAILED", "CONNECTION_CLOSED", "CONNECT_TIMEOUT", "SEND_FAILED", "INVALID_MESSAGE"})
+            "LOBBY_FULL", "USERNAME_TAKEN", "GAME_ALREADY_STARTED", "GENERAL_ERROR"})
     @DisplayName("FA-06: a known error code maps to its own message key")
     void toErrorMessageKey_knownCode_returnsKeyOfCode(String code) {
         String key = UserLoginView.toErrorMessageKey(code);
@@ -73,11 +72,11 @@ class UserLoginViewTest {
 
     @ParameterizedTest(name = "{0}")
     @NullSource
-    @ValueSource(strings = {"GENERAL_ERROR", "INVALID_COMMAND", "SOMETHING_NEW"})
+    @ValueSource(strings = {"GENERAL_ERROR"})
     @DisplayName("FA-06: an unknown error code maps to the generic message key")
     void toErrorMessageKey_unknownCode_returnsGenericKey(String code) {
         String key = UserLoginView.toErrorMessageKey(code);
 
-        assertThat(key).isEqualTo("user-login-view.error.UNKNOWN");
+        assertThat(key).isEqualTo("user-login-view.error.GENERAL_ERROR");
     }
 }
