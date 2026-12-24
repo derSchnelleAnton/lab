@@ -9,12 +9,10 @@ public class Connect implements WSClientSendable {
     public static final String TYPE = "CONNECT";
 
     private String type = TYPE;
-    @NonNull
-    private ConnectData data;
+    @NonNull private ConnectData data;
 
     @Data
     public static class ConnectData {
-        @NonNull
-        private String username;
+        @NonNull private String username;
     }
 }
