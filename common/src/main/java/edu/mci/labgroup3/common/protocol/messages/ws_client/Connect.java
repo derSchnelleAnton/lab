@@ -1,11 +1,10 @@
 package edu.mci.labgroup3.common.protocol.messages.ws_client;
 
+import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
 import lombok.Data;
 import lombok.NonNull;
 
-import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
-
-@Data 
+@Data
 public class Connect implements WSClientSendable {
     public static final String TYPE = "CONNECT";
 
@@ -14,6 +13,6 @@ public class Connect implements WSClientSendable {
 
     @Data
     public static class ConnectData {
-        @NonNull private String userName;
+        @NonNull private String username;
     }
 }
