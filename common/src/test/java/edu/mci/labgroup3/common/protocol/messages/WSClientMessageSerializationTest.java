@@ -131,7 +131,7 @@ public class WSClientMessageSerializationTest {
                 new InvalidMessageCase(
                         "ConnectWithMisspelledType",
                         """
-                                {"type":"CONNCT","data":{"username":"Alice"}}
+                                {"type":"CONNCT","data":{"userName":"Alice"}}
                                 """
                 ),
                 new InvalidMessageCase(
