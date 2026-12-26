@@ -1,5 +1,6 @@
 package edu.mci.labgroup3.player_client.websocket;
 
+import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.spring.annotation.VaadinSessionScope;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
@@ -9,6 +10,7 @@ import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameError;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.ServerInfo;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -27,7 +29,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -45,10 +50,12 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             GameError.TYPE, GameError.class);
 
     private final ObjectMapper objectMapper;
+    private final List<Consumer<LobbyState.LobbyStateData>> lobbyStateListeners = new CopyOnWriteArrayList<>();
 
     private volatile WebSocketSession session;
     private volatile String username;
     private volatile ConnectionListener listener;
+    @Getter private volatile LobbyState.LobbyStateData currentLobbyState;
 
     @Override
     public void afterConnectionEstablished(@NonNull WebSocketSession session) {
@@ -82,6 +89,7 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
     public void connect(String host, String port, String username, ConnectionListener listener) {
         this.username = username;
         this.listener = listener;
+        this.currentLobbyState = null;
 
         new StandardWebSocketClient()
                 .execute(this, new WebSocketHttpHeaders(), configureURI(host, port))
@@ -92,6 +100,11 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
                             }
                         }
                 );
+    }
+
+    public Registration addLobbyStateListener(Consumer<LobbyState.LobbyStateData> lobbyStateListener) {
+        lobbyStateListeners.add(lobbyStateListener);
+        return () -> lobbyStateListeners.remove(lobbyStateListener);
     }
 
     private void sendMessage(WSClientSendable message) {
@@ -109,7 +122,9 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         switch (message) {
             case ServerInfo _ -> sendMessage(new Connect(new Connect.ConnectData(username)));
             case ConnectAck connectAck -> listener.onConnectAck(connectAck.getData());
-            case LobbyState _ -> { /* Continue here */ }
+            case LobbyState lobbyState -> {
+                updateLobbyState(lobbyState.getData());
+            }
             case GameError gameError -> {
                 String errorCode = gameError.getData().getErrorCode().getCode();
                 log.warn("Gameserver reported error {}", errorCode);
@@ -129,5 +144,10 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
                 .path("/game")
                 .build()
                 .toUri();
+    }
+
+    private void updateLobbyState(LobbyState.LobbyStateData newState) {
+        currentLobbyState = newState;
+        lobbyStateListeners.forEach(l -> l.accept(newState));
     }
 }
