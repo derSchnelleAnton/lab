@@ -22,9 +22,15 @@ import edu.mci.labgroup3.player_client.websocket.PlayerClientWebsocketService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Route(value = "lobby", layout = MainLayout.class)
 public class LobbyView extends VerticalLayout implements HasDynamicTitle, BeforeEnterObserver {
+
+    private static final String ERROR_KEY_PREFIX = "lobby-view.error.";
+    private static final String GENERAL_ERROR = "GENERAL_ERROR";
+    private static final Set<String> KNOWN_ERROR_CODES = Set.of(
+            "NOT_ADMIN", "INVALID_CONFIG", "NOT_ENOUGH_PLAYERS", "GAME_ALREADY_STARTED", GENERAL_ERROR);
 
     private final ClientSession clientSession;
     private final PlayerClientWebsocketService websocketService;
@@ -91,15 +97,9 @@ public class LobbyView extends VerticalLayout implements HasDynamicTitle, Before
     private void showLobbyState(LobbyState.LobbyStateData state) {
         playerListGrid.setItems(state.getPlayers());
 
-        boolean admin = isCurrentPlayerAdmin(state);
-        settingsForm.setEditable(admin);
-        startButton.setEnabled(admin && state.getCanStart());
-    }
-
-    private boolean isCurrentPlayerAdmin(LobbyState.LobbyStateData state) {
         String ownPlayerId = clientSession.getPlayerData().getPlayerId();
-        return state.getPlayers().stream()
-                .anyMatch(player -> player.getPlayerId().equals(ownPlayerId) && player.getIsAdmin());
+        settingsForm.setEditable(isAdmin(state, ownPlayerId));
+        startButton.setEnabled(canStartGame(state, ownPlayerId));
     }
 
     private void configurePlayerListGrid() {
@@ -127,12 +127,27 @@ public class LobbyView extends VerticalLayout implements HasDynamicTitle, Before
     }
 
     private void showError(String errorCode) {
-        Notification.show(getTranslation("lobby-view.error." + errorCode));
+        Notification.show(getTranslation(toErrorMessageKey(errorCode)));
 
         LobbyState.LobbyStateData state = websocketService.getCurrentLobbyState();
         if (state != null) {
-            startButton.setEnabled(isCurrentPlayerAdmin(state) && state.getCanStart());
+            startButton.setEnabled(canStartGame(state, clientSession.getPlayerData().getPlayerId()));
         }
     }
-}
 
+    // ---------------------- static helper methods ----------------------
+
+    static boolean isAdmin(LobbyState.LobbyStateData state, String playerId) {
+        return state.getPlayers().stream()
+                .anyMatch(player -> player.getPlayerId().equals(playerId) && player.getIsAdmin());
+    }
+
+    static boolean canStartGame(LobbyState.LobbyStateData state, String playerId) {
+        return isAdmin(state, playerId) && state.getCanStart();
+    }
+
+    static String toErrorMessageKey(String errorCode) {
+        boolean known = errorCode != null && KNOWN_ERROR_CODES.contains(errorCode);
+        return ERROR_KEY_PREFIX + (known ? errorCode : GENERAL_ERROR);
+    }
+}
