@@ -49,6 +49,7 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             ConnectAck.TYPE, ConnectAck.class,
             LobbyState.TYPE, LobbyState.class,
             LobbySettings.TYPE, LobbySettings.class,
+            GameStarted.TYPE, GameStarted.class,
             GameError.TYPE, GameError.class);
 
     private final ObjectMapper objectMapper;
@@ -65,6 +66,9 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
 
     private final List<Consumer<String>> errorListeners = new CopyOnWriteArrayList<>();
     private volatile boolean startPending;
+
+    private final List<Consumer<GameStarted.GameStartedData>> gameStartedListeners = new CopyOnWriteArrayList<>();
+    @Getter private volatile GameStarted.GameStartedData currentGame;
 
     @Override
     public void afterConnectionEstablished(@NonNull WebSocketSession session) {
@@ -101,6 +105,7 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         this.currentLobbyState = null;
         this.currentLobbySettings = null;
         this.startPending = false;
+        this.currentGame = null;
 
         new StandardWebSocketClient()
                 .execute(this, new WebSocketHttpHeaders(), configureURI(host, port))
@@ -128,6 +133,11 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         return () -> lobbySettingsListeners.remove(lobbySettingsListener);
     }
 
+    public Registration addGameStartedListener(Consumer<GameStarted.GameStartedData> gameStartedListener) {
+        gameStartedListeners.add(gameStartedListener);
+        return () -> gameStartedListeners.remove(gameStartedListener);
+    }
+
     public Registration addErrorListener(Consumer<String> errorListener) {
         errorListeners.add(errorListener);
         return () -> errorListeners.remove(errorListener);
@@ -150,6 +160,7 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             case ConnectAck connectAck -> listener.onConnectAck(connectAck.getData());
             case LobbyState lobbyState -> updateLobbyState(lobbyState.getData());
             case LobbySettings lobbySettings -> updateLobbySettings(lobbySettings.getData());
+            case GameStarted gameStarted -> updateGameStarted(gameStarted.getData());
             case GameError gameError -> {
                 String errorCode = gameError.getData().getErrorCode().getCode();
                 log.warn("Gameserver reported error {}", errorCode);
@@ -188,10 +199,15 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         }
     }
 
+    private void updateGameStarted(GameStarted.GameStartedData newGame) {
+        currentGame = newGame;
+        gameStartedListeners.forEach(l -> l.accept(newGame));
+    }
+
     private void notifyError(String errorCode) {
-        startPending = false; // nach einem Fehler nicht mehr starten
+        startPending = false;
         if (errorListeners.isEmpty()) {
-            listener.onError(errorCode); // Lobby ist noch nicht offen
+            listener.onError(errorCode);
         } else {
             errorListeners.forEach(l -> l.accept(errorCode));
         }
