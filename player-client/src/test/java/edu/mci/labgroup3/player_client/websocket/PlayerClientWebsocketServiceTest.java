@@ -1,8 +1,12 @@
 package edu.mci.labgroup3.player_client.websocket;
 
+import com.vaadin.flow.shared.Registration;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.model.PlayerColor;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbySettings;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +48,33 @@ class PlayerClientWebsocketServiceTest {
                 "serverVersion": "1.0.0",
                 "serverTime": "2026-12-24T12:00:00+01:00",
                 "motd": "Welcome"
+              }
+            }
+            """;
+    private static final String LOBBY_SETTINGS_JSON = """
+            {
+              "type": "LOBBY_SETTINGS",
+              "data": {
+                "settings": {
+                  "boardSize": {"rows": 7, "cols": 9},
+                  "maxPlayers": 3,
+                  "treasureCardCount": 6,
+                  "gameDurationInSeconds": 1800,
+                  "turnTimeoutInSeconds": 30,
+                  "bonusSpawnInterval": 5
+                },
+                "defaults": {
+                  "boardSize": {"rows": 7, "cols": 7},
+                  "maxPlayers": 4,
+                  "treasureCardCount": 6,
+                  "gameDurationInSeconds": 0,
+                  "turnTimeoutInSeconds": 30,
+                  "bonusSpawnInterval": 3
+                },
+                "limits": {
+                  "maxPlayers": {"minimum": 2, "maximum": 4},
+                  "gameDurationInSeconds": {"minimum": 0}
+                }
               }
             }
             """;
@@ -161,6 +194,189 @@ class PlayerClientWebsocketServiceTest {
         verify(listener).onError(ErrorCode.GENERAL_ERROR.getCode());
     }
 
+    // ---------------------- lobby state ----------------------
+
+    @Test
+    void lobbyStateIsStoredAndPassedToListeners() {
+        establishConnection();
+        List<LobbyState.LobbyStateData> received = new ArrayList<>();
+        service.addLobbyStateListener(received::add);
+        LobbyState.LobbyStateData state = lobbyState(true);
+
+        receiveLobbyState(state);
+
+        assertThat(received).containsExactly(state);
+        assertThat(service.getCurrentLobbyState()).isEqualTo(state);
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedLobbyStateListenerIsNotCalled() {
+        establishConnection();
+        List<LobbyState.LobbyStateData> received = new ArrayList<>();
+        Registration registration = service.addLobbyStateListener(received::add);
+
+        registration.remove();
+        receiveLobbyState(lobbyState(true));
+
+        assertThat(received).isEmpty();
+    }
+
+    // ---------------------- lobby settings ----------------------
+
+    @Test
+    void lobbySettingsAreStoredAndPassedToListeners() {
+        establishConnection();
+        List<LobbySettings.LobbySettingsData> received = new ArrayList<>();
+        service.addLobbySettingsListener(received::add);
+
+        receive(LOBBY_SETTINGS_JSON);
+
+        assertThat(received).hasSize(1);
+        assertThat(received.getFirst().getSettings()).isEqualTo(gameSettings());
+        assertThat(service.getCurrentLobbySettings()).isEqualTo(received.getFirst());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void lobbySettingsLimitMayHaveNoMaximum() {
+        establishConnection();
+
+        receive(LOBBY_SETTINGS_JSON);
+
+        var limits = service.getCurrentLobbySettings().getLimits();
+        assertThat(limits.get("maxPlayers").getMaximum()).isEqualTo(4);
+        assertThat(limits.get("gameDurationInSeconds").getMinimum()).isZero();
+        assertThat(limits.get("gameDurationInSeconds").getMaximum()).isNull();
+    }
+
+    @Test
+    void removedLobbySettingsListenerIsNotCalled() {
+        establishConnection();
+        List<LobbySettings.LobbySettingsData> received = new ArrayList<>();
+        Registration registration = service.addLobbySettingsListener(received::add);
+
+        registration.remove();
+        receive(LOBBY_SETTINGS_JSON);
+
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void connectDiscardsPreviousLobbyData() {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+        receive(LOBBY_SETTINGS_JSON);
+
+        establishConnection();
+
+        assertThat(service.getCurrentLobbyState()).isNull();
+        assertThat(service.getCurrentLobbySettings()).isNull();
+    }
+
+    // ---------------------- start game ----------------------
+
+    @Test
+    void startGameSendsOnlyTheSettingsFirst() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+
+        service.startGame(gameSettings());
+
+        List<JsonNode> sent = sentMessages(1);
+        assertThat(sent.getFirst().path("type").asString()).isEqualTo("UPDATE_LOBBY_SETTINGS");
+        JsonNode settings = sent.getFirst().path("data").path("settings");
+        assertThat(objectMapper.treeToValue(settings, GameSettings.class)).isEqualTo(gameSettings());
+    }
+
+    @Test
+    void confirmedSettingsStartTheGame() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+        service.startGame(gameSettings());
+
+        receive(LOBBY_SETTINGS_JSON);
+
+        JsonNode startGame = sentMessages(2).getLast();
+        assertThat(startGame.path("type").asString()).isEqualTo("START_GAME");
+        assertThat(startGame.path("data").isObject()).isTrue();
+        assertThat(startGame.path("data").isEmpty()).isTrue();
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void gameIsStartedOnlyOncePerRequest() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+        service.startGame(gameSettings());
+
+        receive(LOBBY_SETTINGS_JSON);
+        receive(LOBBY_SETTINGS_JSON);
+
+        assertThat(sentTypes(2)).containsExactly("UPDATE_LOBBY_SETTINGS", "START_GAME");
+    }
+
+    @Test
+    void lobbySettingsWithoutStartRequestDoNotStartTheGame() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+
+        receive(LOBBY_SETTINGS_JSON);
+
+        verify(session, never()).sendMessage(any());
+    }
+
+    @Test
+    void gameIsNotStartedIfLobbyCanNoLongerStart() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+        service.startGame(gameSettings());
+
+        receiveLobbyState(lobbyState(false));
+        receive(LOBBY_SETTINGS_JSON);
+
+        assertThat(sentTypes(1)).containsExactly("UPDATE_LOBBY_SETTINGS");
+    }
+
+    @Test
+    void errorCancelsTheRequestedStart() throws IOException {
+        establishConnection();
+        receiveLobbyState(lobbyState(true));
+        service.startGame(gameSettings());
+
+        receive(errorJson(ErrorCode.GENERAL_ERROR.getCode()));
+        receive(LOBBY_SETTINGS_JSON);
+
+        assertThat(sentTypes(1)).containsExactly("UPDATE_LOBBY_SETTINGS");
+    }
+
+    // ---------------------- error listeners ----------------------
+
+    @Test
+    void errorIsPassedToErrorListenerInsteadOfConnectionListener() {
+        establishConnection();
+        List<String> received = new ArrayList<>();
+        service.addErrorListener(received::add);
+
+        receive(errorJson(ErrorCode.GENERAL_ERROR.getCode()));
+
+        assertThat(received).containsExactly(ErrorCode.GENERAL_ERROR.getCode());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void errorIsPassedToConnectionListenerAfterErrorListenerIsRemoved() {
+        establishConnection();
+        List<String> received = new ArrayList<>();
+        Registration registration = service.addErrorListener(received::add);
+
+        registration.remove();
+        receive(errorJson(ErrorCode.GENERAL_ERROR.getCode()));
+
+        assertThat(received).isEmpty();
+        verify(listener).onError(ErrorCode.GENERAL_ERROR.getCode());
+    }
+
     // ---------------------- private helper methods ----------------------
 
     private void establishConnection() {
@@ -186,6 +402,35 @@ class PlayerClientWebsocketServiceTest {
 
     private void receive(String json) {
         service.handleTextMessage(session, new TextMessage(json));
+    }
+
+    private void receiveLobbyState(LobbyState.LobbyStateData state) {
+        receive(objectMapper.writeValueAsString(new LobbyState(state)));
+    }
+
+    private List<JsonNode> sentMessages(int expectedCount) throws IOException {
+        ArgumentCaptor<TextMessage> sent = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session, times(expectedCount)).sendMessage(sent.capture());
+        return sent.getAllValues().stream()
+                .map(message -> objectMapper.readTree(message.getPayload()))
+                .toList();
+    }
+
+    private List<String> sentTypes(int expectedCount) throws IOException {
+        return sentMessages(expectedCount).stream()
+                .map(json -> json.path("type").asString())
+                .toList();
+    }
+
+    private static LobbyState.LobbyStateData lobbyState(boolean canStart) {
+        LobbyState.LobbyStateData.Player player = new LobbyState.LobbyStateData.Player(
+                "player-1", USERNAME, PlayerColor.values()[0], true, false, true);
+        return new LobbyState.LobbyStateData(List.of(player), canStart);
+    }
+
+    // same values as "settings" in LOBBY_SETTINGS_JSON
+    private static GameSettings gameSettings() {
+        return new GameSettings(new GameSettings.BoardSize(7, 9), 3, 6, 1800, 30, 5);
     }
 
     private static String errorJson(String errorCode) {

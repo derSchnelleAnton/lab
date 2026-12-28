@@ -153,6 +153,7 @@ public class UserLoginView extends VerticalLayout implements HasDynamicTitle, Be
                 ui.access(() -> {
                     clientSession.setPlayerData(playerData);
                     nameTextField.setReadOnly(true);
+                    UI.getCurrent().navigate(LobbyView.class);
                 });
             }
 
