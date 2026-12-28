@@ -25,12 +25,12 @@ public final class Board {
     private final Tile spareTile;
     private final Push lastPush;
 
-    private Board(int rows, int cols, List<List<Tile>> tiles, Tile spareTile) {
+    private Board(int rows, int cols, List<List<Tile>> tiles, Tile spareTile, Push lastPush) {
         this.rows = rows;
         this.cols = cols;
         this.tiles = tiles;
         this.spareTile = spareTile;
-        this.lastPush = null;
+        this.lastPush = lastPush;
     }
 
     /**
@@ -49,7 +49,105 @@ public final class Board {
         List<List<Tile>> tiles = buildMatrix(rows, cols);
         Tile spare = new Tile(List.of(Direction.UP, Direction.DOWN),
                 Rotation.ROTATION_0, null, null, false);
-        return new Board(rows, cols, tiles, spare);
+        return new Board(rows, cols, tiles, spare, null);
+    }
+
+    /**
+     * Pushes the spare tile into the board and returns the resulting board.
+     * The spare tile is first turned to {@code push.rotation()}, then inserted at the edge.
+     * All tiles of the line move by one; the tile at the opposite edge becomes the new spare
+     * tile. This board stays unchanged.
+     *
+     * @param push the push to apply; its insertion position must lie on the edge matching its
+     *             direction, its line must be an odd inner line, and it must not directly
+     *             reverse the last push
+     * @return a new board with the push applied and {@code push} as its last push
+     * @throws IllegalArgumentException if the push is null or violates one of the rules above
+     */
+    public Board push(Push push) {
+        validatePush(push);
+        int stepRow = rowStep(push.direction());
+        int stepCol = colStep(push.direction());
+        int lineLength = isHorizontal(push.direction()) ? cols : rows;
+
+        List<List<Tile>> shifted = new ArrayList<>();
+        for (List<Tile> row : tiles) {
+            shifted.add(new ArrayList<>(row));
+        }
+        for (int i = lineLength - 1; i > 0; i--) {
+            Tile moved = tiles.get(push.rowIndex() + (i - 1) * stepRow)
+                    .get(push.columnIndex() + (i - 1) * stepCol);
+            shifted.get(push.rowIndex() + i * stepRow).set(push.columnIndex() + i * stepCol, moved);
+        }
+        shifted.get(push.rowIndex()).set(push.columnIndex(), spareTile.rotatedTo(push.rotation()));
+        Tile pushedOut = tiles.get(push.rowIndex() + (lineLength - 1) * stepRow)
+                .get(push.columnIndex() + (lineLength - 1) * stepCol);
+
+        List<List<Tile>> result = shifted.stream().map(List::copyOf).toList();
+        return new Board(rows, cols, result, pushedOut, push);
+    }
+
+    private void validatePush(Push push) {
+        if (push == null) {
+            throw new IllegalArgumentException("Push must not be null");
+        }
+        if (!isOnMatchingEdge(push)) {
+            throw new IllegalArgumentException(
+                    "Insertion position does not match direction " + push.direction() + ": " + push);
+        }
+        int line = lineIndex(push);
+        int lineCount = isHorizontal(push.direction()) ? rows : cols;
+        if (line >= lineCount || isEven(line)) {
+            throw new IllegalArgumentException(
+                    "Only odd lines inside the board can be pushed, got: " + line);
+        }
+        if (lastPush != null && lastPush.direction() == opposite(push.direction())
+                && lineIndex(lastPush) == line) {
+            throw new IllegalArgumentException("A push must not directly reverse the last push");
+        }
+    }
+
+    private boolean isOnMatchingEdge(Push push) {
+        return switch (push.direction()) {
+            case RIGHT -> push.columnIndex() == 0;
+            case LEFT -> push.columnIndex() == cols - 1;
+            case DOWN -> push.rowIndex() == 0;
+            case UP -> push.rowIndex() == rows - 1;
+        };
+    }
+
+    /** The row for horizontal pushes, the column for vertical pushes. */
+    private static int lineIndex(Push push) {
+        return isHorizontal(push.direction()) ? push.rowIndex() : push.columnIndex();
+    }
+
+    private static boolean isHorizontal(Direction direction) {
+        return direction == Direction.LEFT || direction == Direction.RIGHT;
+    }
+
+    private static int rowStep(Direction direction) {
+        return switch (direction) {
+            case DOWN -> 1;
+            case UP -> -1;
+            case LEFT, RIGHT -> 0;
+        };
+    }
+
+    private static int colStep(Direction direction) {
+        return switch (direction) {
+            case RIGHT -> 1;
+            case LEFT -> -1;
+            case UP, DOWN -> 0;
+        };
+    }
+
+    private static Direction opposite(Direction direction) {
+        return switch (direction) {
+            case UP -> Direction.DOWN;
+            case DOWN -> Direction.UP;
+            case LEFT -> Direction.RIGHT;
+            case RIGHT -> Direction.LEFT;
+        };
     }
 
     private static void validateDimension(int dim) {
