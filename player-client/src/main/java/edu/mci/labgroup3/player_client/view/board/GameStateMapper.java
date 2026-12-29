@@ -17,6 +17,7 @@ public final class GameStateMapper {
     public static BoardModel toBoardModel(GameStateUpdate.GameStateUpdateData state, String ownPlayerId) {
         var board = state.getBoard();
         var turn = state.getCurrentTurnInfo();
+        var lastPush = board.getLastPush();
 
         List<PlayerModel> pawns = state.getPlayers().stream()
                 .map(player -> new PlayerModel(
@@ -40,7 +41,10 @@ public final class GameStateMapper {
                 toTileModel(board.getSpareTile()),
                 pawns,
                 reachable,
-                turn.getTurnState());
+                turn.getTurnState(),
+                lastPush == null ? null : new InsertPosition(
+                        new Coordinates(lastPush.getRowIndex(), lastPush.getColumnIndex()),
+                        lastPush.getDirection()));
     }
 
     public static TileModel toTileModel(Tile tile) {
@@ -48,8 +52,9 @@ public final class GameStateMapper {
             return null;
         }
         return new TileModel(Set.copyOf(tile.getEntrances()),
+                tile.getRotation(),
                 tile.getTreasure() == null ? null : tile.getTreasure().getId(),
-                tile.getBonus() == null ? null : tile.getBonus(),
+                tile.getBonus(),
                 tile.getIsFixed());
     }
 }

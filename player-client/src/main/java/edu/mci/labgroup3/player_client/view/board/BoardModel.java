@@ -8,14 +8,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public record BoardModel(int rows, int cols, List<TileModel> tiles, TileModel spareTile,
-                         List<PlayerModel> pawns, Set<Coordinates> reachable, TurnState turnState) {
-
-    public BoardModel {
-        if (tiles.size() != rows * cols) {
-            throw new IllegalArgumentException(
-                    "Erwartet %d Kacheln (%dx%d), erhalten: %d".formatted(rows * cols, rows, cols, tiles.size()));
-        }
-    }
+                         List<PlayerModel> pawns, Set<Coordinates> reachable, TurnState turnState,
+                         InsertPosition lastPush) {
 
     public TileModel tileAt(Coordinates position) {
         return tiles.get(position.getRow() * cols + position.getColumn());
@@ -31,5 +25,32 @@ public record BoardModel(int rows, int cols, List<TileModel> tiles, TileModel sp
 
     public Optional<PlayerModel> activePlayer() {
         return pawns.stream().filter(PlayerModel::active).findFirst();
+    }
+
+    public boolean isOwnTurn() {
+        return pawns.stream().anyMatch(pawn -> pawn.active() && pawn.own());
+    }
+
+    public boolean canPush() {
+        return isOwnTurn() && turnState == TurnState.WAITING_FOR_PUSH;
+    }
+
+    public boolean canMove() {
+        return isOwnTurn() && turnState == TurnState.WAITING_FOR_MOVE;
+    }
+
+    public boolean canPass() {
+        return isOwnTurn()
+                && (turnState == TurnState.WAITING_FOR_BONUS_USE || turnState == TurnState.WAITING_FOR_MOVE);
+    }
+
+    public boolean canPushAt(InsertPosition position) {
+        return canPush() && (lastPush == null || !position.isReverseOf(lastPush));
+    }
+
+    public boolean canMoveTo(Coordinates position) {
+        return canMove()
+                && reachable.contains(position)
+                && pawnsAt(position).stream().allMatch(PlayerModel::own);
     }
 }

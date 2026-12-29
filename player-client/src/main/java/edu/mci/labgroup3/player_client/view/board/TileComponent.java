@@ -3,6 +3,7 @@ package edu.mci.labgroup3.player_client.view.board;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Span;
 import edu.mci.labgroup3.common.model.BonusType;
 
@@ -18,11 +19,17 @@ public class TileComponent extends Div {
     private List<PlayerModel> shownPawns;
     private List<PlayerModel> shownHomes;
     private boolean shownReachable;
+    private final Runnable selectHandler;
 
     public TileComponent(String positionLabel) {
+        this(positionLabel, () -> {
+        });
+    }
+
+    public TileComponent(String positionLabel, Runnable selectHandler) {
         this.positionLabel = positionLabel;
+        this.selectHandler = selectHandler;
         addClassName("lab-tile");
-        getElement().setAttribute("role", "img");
     }
 
     public void update(TileModel tile, List<PlayerModel> pawns, List<PlayerModel> homes, boolean reachable) {
@@ -37,7 +44,6 @@ public class TileComponent extends Div {
 
         removeAll();
         setClassName("lab-tile--fixed", tile.fixed());
-        setClassName("lab-tile--reachable", reachable);
         setClassName("lab-tile--occupied", !pawns.isEmpty());
 
         if (tile.imagePath() != null) {
@@ -60,8 +66,19 @@ public class TileComponent extends Div {
         }
 
         String description = describe(tile, pawns, homes, reachable);
+        getElement().setAttribute("role", reachable ? "group" : "img");
         getElement().setAttribute("aria-label", description);
         getElement().setAttribute("title", description);
+        if (reachable) {
+            add(createTarget(description));
+        }
+    }
+
+    private NativeButton createTarget(String description) {
+        NativeButton target = new NativeButton("", _ -> selectHandler.run());
+        target.addClassName("lab-tile__target");
+        target.getElement().setAttribute("aria-label", description);
+        return target;
     }
 
     private static Component createTreasure(int treasureId) {
