@@ -213,6 +213,22 @@ class PlayerProgressTest {
     }
 
     @Test
+    @DisplayName("FA-33: Collecting the last treasure on the own home corner wins immediately")
+    void lastTreasureOnHomeCornerWinsImmediately() {
+        // TreasureSetup.distribute never places a treasure on a corner, so build it by hand.
+        List<List<Tile>> tiles = grid(BOARD_SIZE, BOARD_SIZE);
+        place(tiles, HOME, tile(FIRST, null));
+        Board board = Board.of(tiles, plainTile());
+        PlayerProgress awayFromHome = new PlayerProgress(EMPTY_FIELD, HOME, cards(FIRST));
+        assertFalse(awayFromHome.hasWon());
+
+        PlayerProgress.MoveResult result = awayFromHome.moveTo(HOME, board);
+
+        assertEquals(Optional.of(FIRST), result.collected());
+        assertTrue(result.progress().hasWon());
+    }
+
+    @Test
     @DisplayName("FA-33: Returning home with open cards does not win")
     void returningHomeWithOpenCardsDoesNotWin() {
         Board board = treasureBoard();
