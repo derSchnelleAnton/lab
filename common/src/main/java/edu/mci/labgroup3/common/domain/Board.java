@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
@@ -179,7 +180,7 @@ public final class Board {
         int cols = tiles.get(0).size();
         List<List<Tile>> copy = new ArrayList<>();
         for (List<Tile> row : tiles) {
-            if (row == null || row.contains(null)) {
+            if (row == null || row.stream().anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException("Rows and tiles must not be null");
             }
             if (row.size() != cols) {
