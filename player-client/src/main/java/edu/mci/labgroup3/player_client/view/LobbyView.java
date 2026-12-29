@@ -74,10 +74,14 @@ public class LobbyView extends VerticalLayout implements HasDynamicTitle, Before
                 state -> ui.access(() -> showLobbyState(state))));
         registrations.add(websocketService.addLobbySettingsListener(
                 settings -> ui.access(() -> settingsForm.showSettings(settings))));
-        registrations.add(websocketService.addGameStartedListener(
-                _ -> ui.access(() -> ui.navigate(GameBoardView.class))));
         registrations.add(websocketService.addErrorListener(
                 errorCode -> ui.access(() -> showError(errorCode))));
+        registrations.add(websocketService.addGameStartedListener(
+                _ -> ui.access(() -> ui.navigate(GameBoardView.class))));
+
+        if (websocketService.getCurrentGame() != null) {
+            ui.access(() -> ui.navigate(GameBoardView.class));
+        }
 
         LobbyState.LobbyStateData currentState = websocketService.getCurrentLobbyState();
         if (currentState != null) {
@@ -87,10 +91,6 @@ public class LobbyView extends VerticalLayout implements HasDynamicTitle, Before
         LobbySettings.LobbySettingsData currentSettings = websocketService.getCurrentLobbySettings();
         if (currentSettings != null) {
             settingsForm.showSettings(currentSettings);
-        }
-
-        if (websocketService.getCurrentGame() != null) {
-            ui.access(() -> ui.navigate(GameBoardView.class));
         }
     }
 
