@@ -291,6 +291,44 @@ class TreasureSetupTest {
         assertEquals(contentOf(board.getSpareTile()), contentOf(setup.board().getSpareTile()));
     }
 
+    // ------------------------------------------------------------- constructor
+
+    @Test
+    @DisplayName("FA-08: The list of hands cannot be modified")
+    void handsAreUnmodifiable() {
+        TreasureCards other = TreasureCards.of(List.of());
+        // distribute and the constructor must both give an unmodifiable list.
+        List<TreasureSetup> setups = List.of(distribute(defaultBoard(), SEED),
+                new TreasureSetup(defaultBoard(), new ArrayList<>(List.of(other))));
+
+        for (TreasureSetup setup : setups) {
+            List<TreasureCards> hands = setup.hands();
+            assertThrows(UnsupportedOperationException.class, () -> hands.set(0, other));
+            assertThrows(UnsupportedOperationException.class, () -> hands.add(other));
+            assertThrows(UnsupportedOperationException.class, () -> hands.remove(0));
+        }
+    }
+
+    @Test
+    @DisplayName("FA-08: Changing the passed hands later does not change the setup")
+    void laterChangesOfPassedHandsDoNotChangeSetup() {
+        TreasureCards hand = TreasureCards.of(TreasureCatalog.all().subList(0, 1));
+        List<TreasureCards> passed = new ArrayList<>(List.of(hand));
+        TreasureSetup setup = new TreasureSetup(defaultBoard(), passed);
+
+        passed.clear();
+
+        assertEquals(List.of(hand), setup.hands());
+    }
+
+    @Test
+    @DisplayName("FA-08: Null hands are rejected")
+    void nullHandsAreRejected() {
+        Board board = defaultBoard();
+
+        assertThrows(IllegalArgumentException.class, () -> new TreasureSetup(board, null));
+    }
+
     // -------------------------------------------------------------- validation
 
     @Test
