@@ -1,8 +1,11 @@
 package edu.mci.labgroup3.player_client.websocket;
 
 import com.vaadin.flow.shared.Registration;
+import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.model.PlayerColor;
+import edu.mci.labgroup3.common.model.Rotation;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -422,6 +425,79 @@ class PlayerClientWebsocketServiceTest {
 
         assertThat(received).isEmpty();
         verify(listener).onError(ErrorCode.GENERAL_ERROR.getCode());
+    }
+
+    // ---------------------- turn actions ----------------------
+
+    @Test
+    void pushTileSendsPositionDirectionAndRotation() throws IOException {
+        establishConnection();
+
+        service.pushTile(new Coordinates(1, 0), Direction.RIGHT, Rotation.ROTATION_90);
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("PUSH_TILE");
+        assertThat(json.path("data").path("rowIndex").asInt()).isEqualTo(1);
+        assertThat(json.path("data").path("columnIndex").asInt()).isZero();
+        assertThat(json.path("data").path("rotation").asInt()).isEqualTo(1);
+        assertThat(json.path("data").path("direction").asString()).isEqualTo("RIGHT");
+    }
+
+    @Test
+    void moveFigureSendsTarget() throws IOException {
+        establishConnection();
+
+        service.moveFigure(new Coordinates(3, 4));
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("MOVE_FIGURE");
+        JsonNode target = json.path("data").path("targetCoordinates");
+        assertThat(target.path("row").asInt()).isEqualTo(3);
+        assertThat(target.path("column").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void passMoveSendsEmptyData() throws IOException {
+        establishConnection();
+
+        service.passMove();
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("PASS_MOVE");
+        assertThat(json.path("data").isObject()).isTrue();
+        assertThat(json.path("data").isEmpty()).isTrue();
+    }
+
+    // ---------------------- command error listeners ----------------------
+
+    @Test
+    void rejectedCommandIsPassedOnlyToCommandErrorListener() {
+        establishConnection();
+        List<GameError.ErrorData> commandErrors = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        service.addCommandErrorListener(commandErrors::add);
+        service.addErrorListener(errors::add);
+
+        receive(errorJson(ErrorCode.NOT_YOUR_TURN.getCode()));
+
+        assertThat(commandErrors).hasSize(1);
+        assertThat(commandErrors.getFirst().getErrorCode()).isEqualTo(ErrorCode.NOT_YOUR_TURN);
+        assertThat(commandErrors.getFirst().getCorrelationType()).isEqualTo("CONNECT");
+        assertThat(errors).isEmpty();
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedCommandErrorListenerIsNotCalled() {
+        establishConnection();
+        List<GameError.ErrorData> received = new ArrayList<>();
+        Registration registration = service.addCommandErrorListener(received::add);
+
+        registration.remove();
+        receive(errorJson(ErrorCode.NOT_YOUR_TURN.getCode()));
+
+        assertThat(received).isEmpty();
+        verify(listener).onError(ErrorCode.NOT_YOUR_TURN.getCode());
     }
 
     // ---------------------- private helper methods ----------------------

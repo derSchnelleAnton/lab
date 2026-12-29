@@ -1,12 +1,15 @@
 package edu.mci.labgroup3.player_client.view;
 
-import com.vaadin.flow.component.AttachEvent;
-import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.*;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.server.Command;
 import com.vaadin.flow.shared.Registration;
+import edu.mci.labgroup3.common.model.Direction;
+import edu.mci.labgroup3.common.model.Rotation;
+import edu.mci.labgroup3.common.model.TurnState;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStarted;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.GameStateUpdate;
 import edu.mci.labgroup3.player_client.session.ClientSession;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -193,15 +198,112 @@ class GameBoardViewTest {
     }
 
     @Test
-    @DisplayName("stops listening for game states when leaving the page")
-    void onDetach_removesListener() {
+    @DisplayName("stops listening when leaving the page")
+    void onDetach_removesAllListeners() {
         Registration registration = mock(Registration.class);
         when(websocketService.addGameStateListener(any())).thenReturn(registration);
+        when(websocketService.addCommandErrorListener(any())).thenReturn(registration);
+        when(websocketService.addErrorListener(any())).thenReturn(registration);
         attach(mock(UI.class));
 
         view.onDetach(mock(DetachEvent.class));
 
-        verify(registration).remove();
+        verify(registration, times(3)).remove();
+    }
+
+    // ---------- Turn actions ----------
+
+    @ParameterizedTest(name = "{0}: visible = {1}")
+    @CsvSource({
+            "WAITING_FOR_BONUS_USE, true",
+            "WAITING_FOR_PUSH,      false",
+            "WAITING_FOR_MOVE,      true"})
+    @DisplayName("shows the pass button only if passing is allowed")
+    void passButton_dependsOnPhase(TurnState turnState, boolean visible) {
+        givenGameState(ALICE_ID).getCurrentTurnInfo().setTurnState(turnState);
+
+        attach(mock(UI.class));
+
+        assertThat(passButton().isVisible()).isEqualTo(visible);
+    }
+
+    @Test
+    @DisplayName("a click on the pass button passes")
+    void clickOnPassButton_sendsPass() {
+        givenGameState(ALICE_ID).getCurrentTurnInfo().setTurnState(TurnState.WAITING_FOR_MOVE);
+        attach(mock(UI.class));
+
+        click(passButton());
+
+        verify(websocketService).passMove();
+    }
+
+    @Test
+    @DisplayName("pushes the spare tile in its current rotation")
+    void clickOnArrow_sendsPushWithRotation() {
+        givenGameState(ALICE_ID);
+        attach(mock(UI.class));
+
+        click(find(SpareTileComponent.class, Button.class).getFirst());
+        find(GameBoardComponent.class, Button.class).forEach(GameBoardViewTest::click);
+
+        verify(websocketService).pushTile(new Coordinates(1, 0), Direction.RIGHT, Rotation.ROTATION_90);
+    }
+
+    @Test
+    @DisplayName("moves the figure to the clicked field")
+    void clickOnReachableField_sendsMove() {
+        Coordinates target = new Coordinates(0, 1);
+        GameStateUpdate.GameStateUpdateData.CurrentTurnInfo turn = givenGameState(ALICE_ID).getCurrentTurnInfo();
+        turn.setTurnState(TurnState.WAITING_FOR_MOVE);
+        turn.setReachablePositions(List.of(target));
+        attach(mock(UI.class));
+
+        click(find(GameBoardComponent.class, NativeButton.class).getFirst());
+
+        verify(websocketService).moveFigure(target);
+    }
+
+    // ---------- Error messages ----------
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "NOT_YOUR_TURN", "INVALID_TURN_PHASE", "INVALID_PUSH", "TARGET_UNREACHABLE",
+            "POSITION_OCCUPIED", "REVERSING_PATH_FORBIDDEN", "GENERAL_ERROR"})
+    @DisplayName("a known error code maps to its own message key")
+    void toErrorMessageKey_knownCode_returnsKeyOfCode(String code) {
+        String key = GameBoardView.toErrorMessageKey(code);
+
+        assertThat(key).isEqualTo("game-board-view.error." + code);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @NullSource
+    @ValueSource(strings = {"LOBBY_FULL", "DOES_NOT_EXIST"})
+    @DisplayName("any other error code maps to the generic message key")
+    void toErrorMessageKey_otherCode_returnsGenericKey(String code) {
+        String key = GameBoardView.toErrorMessageKey(code);
+
+        assertThat(key).isEqualTo("game-board-view.error.GENERAL_ERROR");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"PUSH_TILE", "MOVE_FIGURE", "PASS_MOVE"})
+    @DisplayName("a known correlation type maps to the message key of its action")
+    void toActionMessageKey_knownType_returnsKeyOfAction(String correlationType) {
+        String key = GameBoardView.toActionMessageKey(correlationType);
+
+        assertThat(key).isEqualTo("game-board-view.error.action." + correlationType);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @NullSource
+    @ValueSource(strings = {"CONNECT", "DOES_NOT_EXIST"})
+    @DisplayName("any other correlation type maps to the generic action")
+    void toActionMessageKey_otherType_returnsGenericKey(String correlationType) {
+        String key = GameBoardView.toActionMessageKey(correlationType);
+
+        assertThat(key).isEqualTo("game-board-view.error.action.OTHER");
     }
 
     // ---------- private helper methods ----------
@@ -234,5 +336,15 @@ class GameBoardViewTest {
 
     private static Stream<Component> descendants(Component root) {
         return root.getChildren().flatMap(child -> Stream.concat(Stream.of(child), descendants(child)));
+    }
+
+    private Button passButton() {
+        return descendants(view, Button.class).stream()
+                .filter(button -> button.hasClassName("lab-pass"))
+                .findFirst().orElseThrow();
+    }
+
+    private static void click(Component component) {
+        ComponentUtil.fireEvent(component, new ClickEvent<>(component));
     }
 }

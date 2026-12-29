@@ -2,14 +2,15 @@ package edu.mci.labgroup3.player_client.websocket;
 
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.spring.annotation.VaadinSessionScope;
+import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.ErrorCode;
+import edu.mci.labgroup3.common.model.Rotation;
 import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
 import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.EmptyData;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.Connect;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.StartGame;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.UpdateLobbySettings;
+import edu.mci.labgroup3.common.protocol.messages.ws_client.*;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.*;
 import jakarta.websocket.ContainerProvider;
 import jakarta.websocket.WebSocketContainer;
@@ -55,6 +56,8 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             GameStarted.TYPE, GameStarted.class,
             GameStateUpdate.TYPE, GameStateUpdate.class,
             GameError.TYPE, GameError.class);
+
+    private final List<Consumer<GameError.ErrorData>> commandErrorListeners = new CopyOnWriteArrayList<>();
 
     private final ObjectMapper objectMapper;
 
@@ -134,6 +137,19 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         sendMessage(new UpdateLobbySettings(new UpdateLobbySettings.UpdateLobbySettingsData(settings)));
     }
 
+    public void pushTile(Coordinates position, Direction direction, Rotation rotation) {
+        sendMessage(new PushTile(new PushTile.PushTileData(
+                position.getRow(), position.getColumn(), rotation, direction)));
+    }
+
+    public void moveFigure(Coordinates target) {
+        sendMessage(new MoveFigure(new MoveFigure.MoveFigureData(target)));
+    }
+
+    public void passMove() {
+        sendMessage(new PassMove(new EmptyData()));
+    }
+
     public Registration addLobbyStateListener(Consumer<LobbyState.LobbyStateData> lobbyStateListener) {
         lobbyStateListeners.add(lobbyStateListener);
         return () -> lobbyStateListeners.remove(lobbyStateListener);
@@ -159,6 +175,11 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         return () -> errorListeners.remove(errorListener);
     }
 
+    public Registration addCommandErrorListener(Consumer<GameError.ErrorData> commandErrorListener) {
+        commandErrorListeners.add(commandErrorListener);
+        return () -> commandErrorListeners.remove(commandErrorListener);
+    }
+
     private void sendMessage(WSClientSendable message) {
         try {
             session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
@@ -181,7 +202,7 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             case GameError gameError -> {
                 String errorCode = gameError.getData().getErrorCode().getCode();
                 log.warn("Gameserver reported error {}", errorCode);
-                notifyError(errorCode);
+                notifyCommandError(gameError.getData());
             }
             default -> log.warn("Unhandled message {}", message.getClass().getSimpleName());
         }
@@ -225,6 +246,14 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
     private void updateGameState(GameStateUpdate.GameStateUpdateData newState) {
         currentGameState = newState;
         gameStateListeners.forEach(l -> l.accept(newState));
+    }
+
+    private void notifyCommandError(GameError.ErrorData error) {
+        if (commandErrorListeners.isEmpty()) {
+            notifyError(error.getErrorCode().getCode());
+        } else {
+            commandErrorListeners.forEach(l -> l.accept(error));
+        }
     }
 
     private void notifyError(String errorCode) {
