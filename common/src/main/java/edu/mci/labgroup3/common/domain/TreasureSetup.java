@@ -3,6 +3,7 @@ package edu.mci.labgroup3.common.domain;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 /**
@@ -20,11 +21,14 @@ public record TreasureSetup(Board board, List<TreasureCards> hands) {
     /**
      * Creates a validated setup.
      *
-     * @throws IllegalArgumentException if board or hands is null
+     * @throws IllegalArgumentException if board or hands is null, or hands contains null
      */
     public TreasureSetup {
         if (board == null || hands == null) {
             throw new IllegalArgumentException("Board and hands must not be null");
+        }
+        if (hands.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Hands must not contain null");
         }
         hands = List.copyOf(hands);
     }
