@@ -107,6 +107,18 @@ class PlayerProgressTest {
     }
 
     @Test
+    @DisplayName("FA-13: The collected treasure is the one of the card, not the one of the tile")
+    void collectedTreasureIsTheOneOfTheCard() {
+        // Same id as the treasure on the tile, so only the name tells the two apart.
+        Treasure cardTreasure = new Treasure(FIRST.id(), "Name on the card");
+
+        PlayerProgress.MoveResult result =
+                atHome(cardTreasure).moveTo(FIRST_FIELD, treasureBoard());
+
+        assertEquals(Optional.of(cardTreasure), result.collected());
+    }
+
+    @Test
     @DisplayName("FA-13: Several moves collect all treasures in card order")
     void severalMovesCollectAllTreasuresInOrder() {
         Board board = treasureBoard();
