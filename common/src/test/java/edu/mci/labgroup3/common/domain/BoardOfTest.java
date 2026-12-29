@@ -75,6 +75,31 @@ class BoardOfTest {
         assertEquals(tiles, board.getTiles());
     }
 
+    @Test
+    @DisplayName("FA-11.2: Board.of accepts unmodifiable rows created by List.of")
+    void ofAcceptsUnmodifiableRows() {
+        // Lists from List.of throw a NullPointerException on contains(null).
+        List<List<Tile>> tiles = List.of(
+                List.of(plainTile(), plainTile(), plainTile()),
+                List.of(plainTile(), plainTile(), plainTile()),
+                List.of(plainTile(), plainTile(), plainTile()));
+
+        Board board = Board.of(tiles, plainTile());
+
+        assertEquals(tiles, board.getTiles());
+    }
+
+    @Test
+    @DisplayName("FA-11.2: Board.of accepts the tiles of an existing board")
+    void ofAcceptsTilesOfExistingBoard() {
+        Board initial = Board.createInitial(SIZE, SIZE);
+
+        Board board = Board.of(initial.getTiles(), initial.getSpareTile());
+
+        assertEquals(initial.getTiles(), board.getTiles());
+        assertSame(initial.getSpareTile(), board.getSpareTile());
+    }
+
     // ------------------------------------------------------ treasure and bonus
 
     @Test
