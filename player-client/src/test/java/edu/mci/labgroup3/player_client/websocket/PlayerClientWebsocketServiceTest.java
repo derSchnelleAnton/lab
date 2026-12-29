@@ -4,9 +4,7 @@ import com.vaadin.flow.shared.Registration;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.model.PlayerColor;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbySettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import static edu.mci.labgroup3.player_client.test_support.TestMessages.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,45 +38,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PlayerClientWebsocketServiceTest {
-
-    private static final String USERNAME = "Anna";
-    private static final String SERVER_INFO_JSON = """
-            {
-              "type": "SERVER_INFO",
-              "data": {
-                "serverVersion": "1.0.0",
-                "serverTime": "2026-12-24T12:00:00+01:00",
-                "motd": "Welcome"
-              }
-            }
-            """;
-    private static final String LOBBY_SETTINGS_JSON = """
-            {
-              "type": "LOBBY_SETTINGS",
-              "data": {
-                "settings": {
-                  "boardSize": {"rows": 7, "cols": 9},
-                  "maxPlayers": 3,
-                  "treasureCardCount": 6,
-                  "gameDurationInSeconds": 1800,
-                  "turnTimeoutInSeconds": 30,
-                  "bonusSpawnInterval": 5
-                },
-                "defaults": {
-                  "boardSize": {"rows": 7, "cols": 7},
-                  "maxPlayers": 4,
-                  "treasureCardCount": 6,
-                  "gameDurationInSeconds": 0,
-                  "turnTimeoutInSeconds": 30,
-                  "bonusSpawnInterval": 3
-                },
-                "limits": {
-                  "maxPlayers": {"minimum": 2, "maximum": 4},
-                  "gameDurationInSeconds": {"minimum": 0}
-                }
-              }
-            }
-            """;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -348,6 +308,93 @@ class PlayerClientWebsocketServiceTest {
         receive(LOBBY_SETTINGS_JSON);
 
         assertThat(sentTypes(1)).containsExactly("UPDATE_LOBBY_SETTINGS");
+    }
+
+    // ---------------------- game started ----------------------
+
+    @Test
+    void gameStartedIsStoredAndPassedToListeners() {
+        establishConnection();
+        List<GameStarted.GameStartedData> received = new ArrayList<>();
+        service.addGameStartedListener(received::add);
+
+        receive(GAME_STARTED_JSON);
+
+        assertThat(received).hasSize(1);
+        assertThat(service.getCurrentGame()).isEqualTo(received.getFirst());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedGameStartedListenerIsNotCalled() {
+        establishConnection();
+        List<GameStarted.GameStartedData> received = new ArrayList<>();
+        Registration registration = service.addGameStartedListener(received::add);
+
+        registration.remove();
+        receive(GAME_STARTED_JSON);
+
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void gameStartedDiscardsStateOfPreviousGame() {
+        establishConnection();
+        receive(GAME_STATE_UPDATE_JSON);
+
+        receive(GAME_STARTED_JSON);
+
+        assertThat(service.getCurrentGameState()).isNull();
+    }
+
+    // ---------------------- game state ----------------------
+
+    @Test
+    void gameStateIsStoredAndPassedToListeners() {
+        establishConnection();
+        List<GameStateUpdate.GameStateUpdateData> received = new ArrayList<>();
+        service.addGameStateListener(received::add);
+
+        receive(GAME_STATE_UPDATE_JSON);
+
+        assertThat(received).hasSize(1);
+        assertThat(service.getCurrentGameState()).isEqualTo(received.getFirst());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedGameStateListenerIsNotCalled() {
+        establishConnection();
+        List<GameStateUpdate.GameStateUpdateData> received = new ArrayList<>();
+        Registration registration = service.addGameStateListener(received::add);
+
+        registration.remove();
+        receive(GAME_STATE_UPDATE_JSON);
+
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void treasureMayHaveNoName() {
+        establishConnection();
+
+        receive(GAME_STATE_UPDATE_JSON);
+
+        var tile = service.getCurrentGameState().getBoard().getTiles().getFirst().getFirst();
+        assertThat(tile.getTreasure().getId()).isEqualTo(4);
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void connectDiscardsPreviousGameData() {
+        establishConnection();
+        receive(GAME_STARTED_JSON);
+        receive(GAME_STATE_UPDATE_JSON);
+
+        establishConnection();
+
+        assertThat(service.getCurrentGame()).isNull();
+        assertThat(service.getCurrentGameState()).isNull();
     }
 
     // ---------------------- error listeners ----------------------
