@@ -18,8 +18,4 @@ public class PlayerClientApplication implements AppShellConfigurator {
     static void main(String[] args) {
         SpringApplication.run(PlayerClientApplication.class, args);
     }
-
-    public static void main(String[] args) {
-        SpringApplication.run(PlayerClientApplication.class, args);
-    }
 }
