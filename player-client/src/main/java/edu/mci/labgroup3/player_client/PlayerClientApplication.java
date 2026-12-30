@@ -2,12 +2,14 @@ package edu.mci.labgroup3.player_client;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import com.vaadin.flow.component.dependency.StyleSheet;
+import com.vaadin.flow.component.page.AppShellConfigurator;
 
 @SpringBootApplication
-public class PlayerClientApplication {
+@StyleSheet("styles.css")
+public class PlayerClientApplication implements AppShellConfigurator {
 
-	public static void main(String[] args) {
-		SpringApplication.run(PlayerClientApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(PlayerClientApplication.class, args);
+    }
 }

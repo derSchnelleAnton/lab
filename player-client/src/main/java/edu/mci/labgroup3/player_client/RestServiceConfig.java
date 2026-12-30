@@ -10,7 +10,8 @@ public class RestServiceConfig {
     @Bean
     public RestClient restClient() {
         return RestClient.builder()
-            .baseUrl("http://localhost:8080")
+            //.baseUrl("http://localhost:8080")
+            .baseUrl("https://labgroupthree-bjfcfkfzfyazh2f2.westus3-01.azurewebsites.net")
             .build();
     }
 }
