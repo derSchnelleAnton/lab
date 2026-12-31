@@ -1,0 +1,392 @@
+.lab-game {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: flex-start;
+    width: 100%;
+}
+
+/* Spielfeld: passt sich an Breite und Höhe des Fensters an, Kacheln bleiben quadratisch */
+.lab-board {
+    --lab-rows: 1;
+    --lab-cols: 1;
+    --lab-arrow: 2.25rem; /* Rand für die Schiebepfeile */
+    --lab-frame: calc(2 * var(--lab-arrow) + 0.5rem);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: var(--lab-arrow) repeat(var(--lab-cols), minmax(0, 1fr)) var(--lab-arrow);
+    grid-template-rows: var(--lab-arrow) repeat(var(--lab-rows), auto) var(--lab-arrow);
+    flex: 0 1 auto;
+    width: min(
+            100%,
+            calc((100vh - 14rem - var(--lab-frame)) * var(--lab-cols) / var(--lab-rows) + var(--lab-frame)),
+            calc(9rem * var(--lab-cols) + var(--lab-frame))
+    );
+    padding: 0.25rem;
+    border-radius: 1rem;
+    background: #e1edf7;
+}
+
+.lab-board:empty {
+    display: none;
+}
+
+/* Kachel: position und container-type sind nötig, damit alles darauf an seinem Platz bleibt */
+.lab-tile {
+    position: relative;
+    aspect-ratio: 1;
+    container-type: inline-size;
+}
+
+.lab-tile__path {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Feste Kacheln: grauer Grund und Nieten in den Ecken, also nicht nur über Farbe erkennbar */
+.lab-tile--fixed::after {
+    content: "";
+    position: absolute;
+    inset: 5%;
+    border-radius: 8%;
+    pointer-events: none;
+    background: radial-gradient(circle at 10% 10%, #044275 0 4%, transparent 4.5%),
+    radial-gradient(circle at 90% 10%, #044275 0 4%, transparent 4.5%),
+    radial-gradient(circle at 10% 90%, #044275 0 4%, transparent 4.5%),
+    radial-gradient(circle at 90% 90%, #044275 0 4%, transparent 4.5%),
+    rgb(4 66 117 / 14%);
+}
+
+.lab-tile__treasure {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    width: 62%;
+    height: 62%;
+    transform: translate(-50%, -50%);
+}
+
+/* Steht eine Figur auf der Kachel, rückt der Schatz in die Ecke und bleibt sichtbar */
+.lab-tile--occupied .lab-tile__treasure {
+    top: 21%;
+    left: 21%;
+    width: 38%;
+    height: 38%;
+}
+
+.lab-tile__treasure--unknown,
+.lab-tile__bonus {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: 2px solid #044275;
+    border-radius: 50%;
+    background: #fff;
+    color: #044275;
+    font-weight: 700;
+    font-size: 24cqw;
+    line-height: 1;
+}
+
+.lab-tile__treasure--unknown {
+    width: 40%;
+    height: 40%;
+}
+
+.lab-tile__bonus {
+    position: absolute;
+    z-index: 1;
+    top: 6%;
+    right: 6%;
+    width: 26%;
+    height: 26%;
+    border-radius: 25%;
+    background: #f19114;
+}
+
+/* Startfeld: Form des Spielers in einem Quadrat unten links */
+.lab-tile__home {
+    position: absolute;
+    z-index: 1;
+    bottom: 5%;
+    left: 5%;
+    box-sizing: border-box;
+    width: 24%;
+    height: 24%;
+    padding: 2%;
+    border: 2px solid #111827;
+    border-radius: 15%;
+    background: #fff;
+}
+
+/* Erreichbare Felder: gestrichelter Rahmen, die ganze Kachel ist anklickbar */
+.lab-tile__target {
+    position: absolute;
+    z-index: 3;
+    inset: 3%;
+    padding: 0;
+    border: 4px dashed #111827;
+    border-radius: 10%;
+    background: transparent;
+    box-shadow: 0 0 0 2px #fff;
+    cursor: pointer;
+}
+
+.lab-tile__target:hover {
+    background: rgb(241 145 20 / 35%);
+}
+
+.lab-tile__target:focus-visible {
+    outline: 4px solid #f19114;
+    outline-offset: 2px;
+}
+
+/* Figuren */
+.lab-tile__pawns {
+    --lab-pawn-width: 44cqw;
+    position: absolute;
+    z-index: 2;
+    inset: 4%;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    align-items: center;
+    justify-content: center;
+}
+
+.lab-tile__pawns--2 {
+    --lab-pawn-width: 38cqw;
+}
+
+.lab-tile__pawns--3,
+.lab-tile__pawns--4 {
+    --lab-pawn-width: 31cqw;
+    column-gap: 8%;
+}
+
+.lab-tile__pawns--5 {
+    --lab-pawn-width: 22cqw;
+    column-gap: 6%;
+}
+
+.lab-pawn {
+    position: relative;
+    flex: none;
+    width: var(--lab-pawn-width, 2.25rem);
+    aspect-ratio: 320 / 432;
+}
+
+/* Weißer Rand, damit auch die blaue Figur auf dem blauen Weg erkennbar ist */
+.lab-pawn__figure {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff);
+}
+
+.lab-pawn__marker {
+    position: absolute;
+    left: 19%;
+    bottom: 13%;
+    width: 62%;
+}
+
+/* Aktive Figur: gestrichelter Ring */
+.lab-tile__pawns .lab-pawn--active::before {
+    content: "";
+    position: absolute;
+    inset: -4% -10%;
+    border: 3px dashed #111827;
+    border-radius: 40%;
+    background: rgb(255 255 255 / 80%);
+    animation: lab-pulse 1.4s ease-in-out infinite;
+}
+
+.lab-pawn--active .lab-pawn__figure {
+    position: relative;
+}
+
+@keyframes lab-pulse {
+    50% {
+        transform: scale(1.08);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lab-pawn--active::before {
+        animation: none !important;
+    }
+}
+
+/* Aktiver Spieler und Phase */
+.lab-status {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 48rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid #05518f;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: #044275;
+}
+
+.lab-status[hidden] {
+    display: none;
+}
+
+.lab-status--own {
+    border-width: 4px;
+}
+
+.lab-status__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.lab-status__player {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.lab-status__icon {
+    width: 3rem;
+    height: 3rem;
+}
+
+/* Statusleiste und Pass-Button nebeneinander */
+.lab-turn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+}
+
+.lab-turn .lab-status {
+    flex: 1 1 18rem;
+    width: auto;
+}
+
+/* Orange Knöpfe. Das Vaadin-Theme liest die Farben aus den Variablen. */
+.lab-insert,
+.lab-pass {
+    --vaadin-button-background: #f19114;
+    --vaadin-button-border-color: #044275;
+    --vaadin-button-text-color: #044275;
+    background: #f19114;
+    color: #044275;
+}
+
+.lab-pass {
+    height: auto;
+    margin: 0;
+    padding: 0.75rem 1.25rem;
+    border: 2px solid #044275;
+    border-radius: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* Schiebepfeile */
+.lab-insert {
+    place-self: center;
+    box-sizing: border-box;
+    width: 2rem;
+    min-width: 0;
+    height: 2rem;
+    margin: 0;
+    padding: 0;
+    border: 2px solid #044275;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.lab-insert[disabled] {
+    --vaadin-button-background: transparent;
+    border-style: dashed;
+    background: transparent;
+    opacity: 0.5;
+}
+
+/* Auf breiten Bildschirmen bleibt neben dem Spielfeld Platz für die Seitenleiste */
+@media (min-width: 60rem) {
+    .lab-board {
+        max-width: calc(100% - 14.5rem);
+    }
+}
+
+/* Seitenleiste */
+.lab-sidebar {
+    flex: 0 0 13rem;
+}
+
+.lab-sidebar h3 {
+    margin: 0 0 0.5rem;
+}
+
+.lab-spare {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.lab-spare .lab-tile {
+    width: 7rem;
+}
+
+.lab-spare--rotatable .lab-tile {
+    cursor: pointer;
+}
+
+.lab-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.lab-legend__entry {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0.625rem;
+    border: 2px solid transparent;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #044275;
+}
+
+.lab-legend__entry--active {
+    border: 2px dashed #111827;
+}
+
+.lab-legend__entry--left .lab-pawn {
+    opacity: 0.4;
+}
+
+.lab-legend__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.lab-legend__name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.lab-legend__style {
+    font-size: 0.875rem;
+}
+
+.lab-legend__status {
+    font-size: 0.875rem;
+    font-weight: 700;
+}

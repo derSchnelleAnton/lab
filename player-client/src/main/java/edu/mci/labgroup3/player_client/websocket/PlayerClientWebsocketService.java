@@ -2,15 +2,18 @@ package edu.mci.labgroup3.player_client.websocket;
 
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.spring.annotation.VaadinSessionScope;
+import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.ErrorCode;
+import edu.mci.labgroup3.common.model.Rotation;
 import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
 import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.EmptyData;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.Connect;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.StartGame;
-import edu.mci.labgroup3.common.protocol.messages.ws_client.UpdateLobbySettings;
+import edu.mci.labgroup3.common.protocol.messages.ws_client.*;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.*;
+import jakarta.websocket.ContainerProvider;
+import jakarta.websocket.WebSocketContainer;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,13 +46,18 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
 
     private static final int SEND_TIMEOUT_LIMIT_IN_MS = 10_000;
     private static final int SEND_BUFFER_SIZE_BYTES = 64 * 1024;
+    private static final int MAX_INCOMING_MESSAGE_CHARS = 512 * 1024;
 
     private static final Map<String, Class<? extends WSServerSendable>> MESSAGE_TYPES = Map.of(
             ServerInfo.TYPE, ServerInfo.class,
             ConnectAck.TYPE, ConnectAck.class,
             LobbyState.TYPE, LobbyState.class,
             LobbySettings.TYPE, LobbySettings.class,
+            GameStarted.TYPE, GameStarted.class,
+            GameStateUpdate.TYPE, GameStateUpdate.class,
             GameError.TYPE, GameError.class);
+
+    private final List<Consumer<GameError.ErrorData>> commandErrorListeners = new CopyOnWriteArrayList<>();
 
     private final ObjectMapper objectMapper;
 
@@ -62,6 +70,12 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
 
     private final List<Consumer<LobbySettings.LobbySettingsData>> lobbySettingsListeners = new CopyOnWriteArrayList<>();
     @Getter private volatile LobbySettings.LobbySettingsData currentLobbySettings;
+
+    private final List<Consumer<GameStarted.GameStartedData>> gameStartedListeners = new CopyOnWriteArrayList<>();
+    @Getter private volatile GameStarted.GameStartedData currentGame;
+
+    private final List<Consumer<GameStateUpdate.GameStateUpdateData>> gameStateListeners = new CopyOnWriteArrayList<>();
+    @Getter private volatile GameStateUpdate.GameStateUpdateData currentGameState;
 
     private final List<Consumer<String>> errorListeners = new CopyOnWriteArrayList<>();
     private volatile boolean startPending;
@@ -100,9 +114,14 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         this.listener = listener;
         this.currentLobbyState = null;
         this.currentLobbySettings = null;
+        this.currentGame = null;
+        this.currentGameState = null;
         this.startPending = false;
 
-        new StandardWebSocketClient()
+        WebSocketContainer container = ContainerProvider.getWebSocketContainer();
+        container.setDefaultMaxTextMessageBufferSize(MAX_INCOMING_MESSAGE_CHARS);
+
+        new StandardWebSocketClient(container)
                 .execute(this, new WebSocketHttpHeaders(), configureURI(host, port))
                 .whenComplete((_, error) -> {
                             if (error != null) {
@@ -118,6 +137,19 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         sendMessage(new UpdateLobbySettings(new UpdateLobbySettings.UpdateLobbySettingsData(settings)));
     }
 
+    public void pushTile(Coordinates position, Direction direction, Rotation rotation) {
+        sendMessage(new PushTile(new PushTile.PushTileData(
+                position.getRow(), position.getColumn(), rotation, direction)));
+    }
+
+    public void moveFigure(Coordinates target) {
+        sendMessage(new MoveFigure(new MoveFigure.MoveFigureData(target)));
+    }
+
+    public void passMove() {
+        sendMessage(new PassMove(new EmptyData()));
+    }
+
     public Registration addLobbyStateListener(Consumer<LobbyState.LobbyStateData> lobbyStateListener) {
         lobbyStateListeners.add(lobbyStateListener);
         return () -> lobbyStateListeners.remove(lobbyStateListener);
@@ -128,9 +160,24 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         return () -> lobbySettingsListeners.remove(lobbySettingsListener);
     }
 
+    public Registration addGameStartedListener(Consumer<GameStarted.GameStartedData> gameStartedListener) {
+        gameStartedListeners.add(gameStartedListener);
+        return () -> gameStartedListeners.remove(gameStartedListener);
+    }
+
+    public Registration addGameStateListener(Consumer<GameStateUpdate.GameStateUpdateData> gameStateListener) {
+        gameStateListeners.add(gameStateListener);
+        return () -> gameStateListeners.remove(gameStateListener);
+    }
+
     public Registration addErrorListener(Consumer<String> errorListener) {
         errorListeners.add(errorListener);
         return () -> errorListeners.remove(errorListener);
+    }
+
+    public Registration addCommandErrorListener(Consumer<GameError.ErrorData> commandErrorListener) {
+        commandErrorListeners.add(commandErrorListener);
+        return () -> commandErrorListeners.remove(commandErrorListener);
     }
 
     private void sendMessage(WSClientSendable message) {
@@ -150,10 +197,12 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
             case ConnectAck connectAck -> listener.onConnectAck(connectAck.getData());
             case LobbyState lobbyState -> updateLobbyState(lobbyState.getData());
             case LobbySettings lobbySettings -> updateLobbySettings(lobbySettings.getData());
+            case GameStarted gameStarted -> updateGameStarted(gameStarted.getData());
+            case GameStateUpdate gameStateUpdate -> updateGameState(gameStateUpdate.getData());
             case GameError gameError -> {
                 String errorCode = gameError.getData().getErrorCode().getCode();
                 log.warn("Gameserver reported error {}", errorCode);
-                notifyError(errorCode);
+                notifyCommandError(gameError.getData());
             }
             default -> log.warn("Unhandled message {}", message.getClass().getSimpleName());
         }
@@ -188,10 +237,29 @@ public class PlayerClientWebsocketService extends TextWebSocketHandler {
         }
     }
 
+    private void updateGameStarted(GameStarted.GameStartedData newGame) {
+        currentGameState = null;
+        currentGame = newGame;
+        gameStartedListeners.forEach(l -> l.accept(newGame));
+    }
+
+    private void updateGameState(GameStateUpdate.GameStateUpdateData newState) {
+        currentGameState = newState;
+        gameStateListeners.forEach(l -> l.accept(newState));
+    }
+
+    private void notifyCommandError(GameError.ErrorData error) {
+        if (commandErrorListeners.isEmpty()) {
+            notifyError(error.getErrorCode().getCode());
+        } else {
+            commandErrorListeners.forEach(l -> l.accept(error));
+        }
+    }
+
     private void notifyError(String errorCode) {
-        startPending = false; // nach einem Fehler nicht mehr starten
+        startPending = false;
         if (errorListeners.isEmpty()) {
-            listener.onError(errorCode); // Lobby ist noch nicht offen
+            listener.onError(errorCode);
         } else {
             errorListeners.forEach(l -> l.accept(errorCode));
         }

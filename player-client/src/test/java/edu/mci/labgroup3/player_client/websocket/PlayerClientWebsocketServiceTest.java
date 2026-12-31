@@ -1,12 +1,13 @@
 package edu.mci.labgroup3.player_client.websocket;
 
 import com.vaadin.flow.shared.Registration;
+import edu.mci.labgroup3.common.model.Direction;
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.model.PlayerColor;
+import edu.mci.labgroup3.common.model.Rotation;
+import edu.mci.labgroup3.common.protocol.messages.shared_components.Coordinates;
 import edu.mci.labgroup3.common.protocol.messages.shared_components.GameSettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.ConnectAck;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbySettings;
-import edu.mci.labgroup3.common.protocol.messages.ws_server.LobbyState;
+import edu.mci.labgroup3.common.protocol.messages.ws_server.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+import static edu.mci.labgroup3.player_client.test_support.TestMessages.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,45 +41,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PlayerClientWebsocketServiceTest {
-
-    private static final String USERNAME = "Anna";
-    private static final String SERVER_INFO_JSON = """
-            {
-              "type": "SERVER_INFO",
-              "data": {
-                "serverVersion": "1.0.0",
-                "serverTime": "2026-12-24T12:00:00+01:00",
-                "motd": "Welcome"
-              }
-            }
-            """;
-    private static final String LOBBY_SETTINGS_JSON = """
-            {
-              "type": "LOBBY_SETTINGS",
-              "data": {
-                "settings": {
-                  "boardSize": {"rows": 7, "cols": 9},
-                  "maxPlayers": 3,
-                  "treasureCardCount": 6,
-                  "gameDurationInSeconds": 1800,
-                  "turnTimeoutInSeconds": 30,
-                  "bonusSpawnInterval": 5
-                },
-                "defaults": {
-                  "boardSize": {"rows": 7, "cols": 7},
-                  "maxPlayers": 4,
-                  "treasureCardCount": 6,
-                  "gameDurationInSeconds": 0,
-                  "turnTimeoutInSeconds": 30,
-                  "bonusSpawnInterval": 3
-                },
-                "limits": {
-                  "maxPlayers": {"minimum": 2, "maximum": 4},
-                  "gameDurationInSeconds": {"minimum": 0}
-                }
-              }
-            }
-            """;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -350,6 +313,93 @@ class PlayerClientWebsocketServiceTest {
         assertThat(sentTypes(1)).containsExactly("UPDATE_LOBBY_SETTINGS");
     }
 
+    // ---------------------- game started ----------------------
+
+    @Test
+    void gameStartedIsStoredAndPassedToListeners() {
+        establishConnection();
+        List<GameStarted.GameStartedData> received = new ArrayList<>();
+        service.addGameStartedListener(received::add);
+
+        receive(GAME_STARTED_JSON);
+
+        assertThat(received).hasSize(1);
+        assertThat(service.getCurrentGame()).isEqualTo(received.getFirst());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedGameStartedListenerIsNotCalled() {
+        establishConnection();
+        List<GameStarted.GameStartedData> received = new ArrayList<>();
+        Registration registration = service.addGameStartedListener(received::add);
+
+        registration.remove();
+        receive(GAME_STARTED_JSON);
+
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void gameStartedDiscardsStateOfPreviousGame() {
+        establishConnection();
+        receive(GAME_STATE_UPDATE_JSON);
+
+        receive(GAME_STARTED_JSON);
+
+        assertThat(service.getCurrentGameState()).isNull();
+    }
+
+    // ---------------------- game state ----------------------
+
+    @Test
+    void gameStateIsStoredAndPassedToListeners() {
+        establishConnection();
+        List<GameStateUpdate.GameStateUpdateData> received = new ArrayList<>();
+        service.addGameStateListener(received::add);
+
+        receive(GAME_STATE_UPDATE_JSON);
+
+        assertThat(received).hasSize(1);
+        assertThat(service.getCurrentGameState()).isEqualTo(received.getFirst());
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedGameStateListenerIsNotCalled() {
+        establishConnection();
+        List<GameStateUpdate.GameStateUpdateData> received = new ArrayList<>();
+        Registration registration = service.addGameStateListener(received::add);
+
+        registration.remove();
+        receive(GAME_STATE_UPDATE_JSON);
+
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void treasureMayHaveNoName() {
+        establishConnection();
+
+        receive(GAME_STATE_UPDATE_JSON);
+
+        var tile = service.getCurrentGameState().getBoard().getTiles().getFirst().getFirst();
+        assertThat(tile.getTreasure().getId()).isEqualTo(4);
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void connectDiscardsPreviousGameData() {
+        establishConnection();
+        receive(GAME_STARTED_JSON);
+        receive(GAME_STATE_UPDATE_JSON);
+
+        establishConnection();
+
+        assertThat(service.getCurrentGame()).isNull();
+        assertThat(service.getCurrentGameState()).isNull();
+    }
+
     // ---------------------- error listeners ----------------------
 
     @Test
@@ -375,6 +425,79 @@ class PlayerClientWebsocketServiceTest {
 
         assertThat(received).isEmpty();
         verify(listener).onError(ErrorCode.GENERAL_ERROR.getCode());
+    }
+
+    // ---------------------- turn actions ----------------------
+
+    @Test
+    void pushTileSendsPositionDirectionAndRotation() throws IOException {
+        establishConnection();
+
+        service.pushTile(new Coordinates(1, 0), Direction.RIGHT, Rotation.ROTATION_90);
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("PUSH_TILE");
+        assertThat(json.path("data").path("rowIndex").asInt()).isEqualTo(1);
+        assertThat(json.path("data").path("columnIndex").asInt()).isZero();
+        assertThat(json.path("data").path("rotation").asInt()).isEqualTo(1);
+        assertThat(json.path("data").path("direction").asString()).isEqualTo("RIGHT");
+    }
+
+    @Test
+    void moveFigureSendsTarget() throws IOException {
+        establishConnection();
+
+        service.moveFigure(new Coordinates(3, 4));
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("MOVE_FIGURE");
+        JsonNode target = json.path("data").path("targetCoordinates");
+        assertThat(target.path("row").asInt()).isEqualTo(3);
+        assertThat(target.path("column").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void passMoveSendsEmptyData() throws IOException {
+        establishConnection();
+
+        service.passMove();
+
+        JsonNode json = sentMessages(1).getFirst();
+        assertThat(json.path("type").asString()).isEqualTo("PASS_MOVE");
+        assertThat(json.path("data").isObject()).isTrue();
+        assertThat(json.path("data").isEmpty()).isTrue();
+    }
+
+    // ---------------------- command error listeners ----------------------
+
+    @Test
+    void rejectedCommandIsPassedOnlyToCommandErrorListener() {
+        establishConnection();
+        List<GameError.ErrorData> commandErrors = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        service.addCommandErrorListener(commandErrors::add);
+        service.addErrorListener(errors::add);
+
+        receive(errorJson(ErrorCode.NOT_YOUR_TURN.getCode()));
+
+        assertThat(commandErrors).hasSize(1);
+        assertThat(commandErrors.getFirst().getErrorCode()).isEqualTo(ErrorCode.NOT_YOUR_TURN);
+        assertThat(commandErrors.getFirst().getCorrelationType()).isEqualTo("CONNECT");
+        assertThat(errors).isEmpty();
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void removedCommandErrorListenerIsNotCalled() {
+        establishConnection();
+        List<GameError.ErrorData> received = new ArrayList<>();
+        Registration registration = service.addCommandErrorListener(received::add);
+
+        registration.remove();
+        receive(errorJson(ErrorCode.NOT_YOUR_TURN.getCode()));
+
+        assertThat(received).isEmpty();
+        verify(listener).onError(ErrorCode.NOT_YOUR_TURN.getCode());
     }
 
     // ---------------------- private helper methods ----------------------
