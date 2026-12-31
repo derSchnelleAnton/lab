@@ -58,6 +58,28 @@ public final class Tile {
         this.fixed = isFixed;
     }
 
+    /**
+     * Returns a copy of this tile turned clockwise to the given absolute rotation.
+     * The entrances are turned by the difference between the target and the current rotation.
+     *
+     * @param target the absolute rotation of the returned tile
+     * @return a new tile with turned entrances; treasure, bonus and fixed state are kept
+     * @throws IllegalArgumentException if target is null
+     */
+    public Tile rotatedTo(Rotation target) {
+        if (target == null) {
+            throw new IllegalArgumentException("Target rotation must not be null");
+        }
+        int turns = Math.floorMod(
+                target.getQuarterTurns() - rotation.getQuarterTurns(), Rotation.values().length);
+        // Direction is declared in clockwise order, so a quarter turn moves one constant ahead.
+        Direction[] clockwise = Direction.values();
+        List<Direction> turned = entrances.stream()
+                .map(direction -> clockwise[(direction.ordinal() + turns) % clockwise.length])
+                .toList();
+        return new Tile(turned, target, treasure, bonus, fixed);
+    }
+
     public List<Direction> getEntrances() {
         return entrances;
     }
