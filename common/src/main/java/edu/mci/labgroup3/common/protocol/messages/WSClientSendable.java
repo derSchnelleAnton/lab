@@ -34,4 +34,10 @@ import edu.mci.labgroup3.common.protocol.messages.ws_client.UseBonus;
 })
 public interface WSClientSendable extends Sendable {
 
+    /**
+     * Returns the type of the message as defined by the interface contract.
+     *
+     * @return value of the {@code type} field
+     */
+    String getType();
 }
