@@ -3,9 +3,12 @@ package edu.mci.labgroup3.gameserver.websocket;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +16,7 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.JsonNode;
@@ -30,13 +34,15 @@ class GameWebSocketHandlerTest {
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final String INTERNAL_DETAIL = "internal detail";
 
+    private final ConnectionRegistry connectionRegistry = new ConnectionRegistry();
+    private final LoginWindow loginWindow = mock(LoginWindow.class);
     private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
     private final GameWebSocketHandler handler = new GameWebSocketHandler(
-            new ConnectionRegistry(),
+            connectionRegistry,
             new MessageReader(MAPPER),
             new MessageSender(MAPPER),
             dispatcher,
-            mock(LoginWindow.class),
+            loginWindow,
             new GameServerProperties(Duration.ofSeconds(10), "1.0", "Hello"),
             Clock.fixed(Instant.parse("2027-01-02T12:00:00Z"), ZoneOffset.UTC));
 
@@ -56,5 +62,29 @@ class GameWebSocketHandlerTest {
         assertThat(error.path("data").path("errorCode").asString()).isEqualTo("GENERAL_ERROR");
         assertThat(error.path("data").path("correlationType").asString()).isEqualTo("PASS_MOVE");
         assertThat(recorder.outgoing().getLast()).doesNotContain(INTERNAL_DETAIL);
+    }
+
+    @Test
+    @DisplayName("SCH-C-01: a disconnect removes the connection and ends its login window")
+    void releasesConnectionOnDisconnect() {
+        WebSocketSession session = new RecordingWebSocketSession().create("session-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.afterConnectionClosed(session, CloseStatus.GOING_AWAY);
+
+        verify(loginWindow).cancel(argThat(connection -> connection.getId().equals("session-1")));
+        assertThat(connectionRegistry.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SA-01: a transport error removes the connection and ends its login window")
+    void releasesConnectionOnTransportError() {
+        WebSocketSession session = new RecordingWebSocketSession().create("session-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.handleTransportError(session, new IOException("connection reset"));
+
+        verify(loginWindow).cancel(argThat(connection -> connection.getId().equals("session-1")));
+        assertThat(connectionRegistry.findAll()).isEmpty();
     }
 }

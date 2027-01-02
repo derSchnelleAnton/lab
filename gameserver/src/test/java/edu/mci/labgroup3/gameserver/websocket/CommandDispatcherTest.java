@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -22,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import edu.mci.labgroup3.common.model.ErrorCode;
 import edu.mci.labgroup3.common.protocol.messages.ClientMessages;
+import edu.mci.labgroup3.common.protocol.messages.ws_client.Connect;
 import edu.mci.labgroup3.gameserver.connection.ClientConnection;
 import edu.mci.labgroup3.gameserver.connection.StateLock;
 
@@ -50,10 +52,28 @@ class CommandDispatcherTest {
     void rejectsCommandsBeforeLogin(String type, String json) {
         ClientConnection connection = mock(ClientConnection.class);
         when(connection.getPlayerId()).thenReturn(Optional.empty());
+        when(connection.isOpen()).thenReturn(true);
 
         dispatcher.dispatch(connection, reader.read(json));
 
         verify(sender).sendError(eq(connection), eq(ErrorCode.PLAYER_NOT_CONNECTED), anyString(), eq(type));
         verify(connection, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    @DisplayName("SCH-C-01: a CONNECT that arrives after the connection was closed is not executed")
+    @SuppressWarnings("unchecked")
+    void ignoresCommandsOfClosedConnection() {
+        CommandHandler<Connect> connectHandler = mock(CommandHandler.class);
+        when(connectHandler.getMessageClass()).thenReturn(Connect.class);
+        ClientConnection connection = mock(ClientConnection.class);
+        when(connection.getPlayerId()).thenReturn(Optional.empty());
+        when(connection.isOpen()).thenReturn(false);
+        CommandDispatcher dispatcherWithLogin =
+                new CommandDispatcher(sender, new StateLock(), List.of(connectHandler));
+
+        dispatcherWithLogin.dispatch(connection, reader.read(ClientMessages.connect()));
+
+        verify(connectHandler, never()).handle(any(), any());
     }
 }

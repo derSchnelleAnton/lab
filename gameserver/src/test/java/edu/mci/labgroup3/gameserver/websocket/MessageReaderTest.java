@@ -30,6 +30,9 @@ import edu.mci.labgroup3.common.protocol.messages.ws_client.UseBonus;
 
 class MessageReaderTest {
 
+    private static final String PUSH_TILE = "{\"type\":\"PUSH_TILE\",\"data\":{\"rowIndex\":%s,\"columnIndex\":0,"
+            + "\"rotation\":%s,\"direction\":%s}}";
+
     private final MessageReader reader = new MessageReader(JsonMapper.builder().build());
 
     static Stream<Arguments> clientMessages() {
@@ -117,5 +120,70 @@ class MessageReaderTest {
 
         assertThat(exception).isNotNull();
         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_COMMAND);
+    }
+
+    @Test
+    @DisplayName("SA-08: a push with the types of the contract is accepted")
+    void acceptsPushWithCorrectTypes() {
+        WSClientSendable message = reader.read(PUSH_TILE.formatted("1", "1", "\"RIGHT\""));
+
+        assertThat(message).isInstanceOfSatisfying(PushTile.class,
+                push -> assertThat(push.getData().getRowIndex()).isEqualTo(1));
+    }
+
+    static Stream<Arguments> messagesWithWrongTypes() {
+        return Stream.of(
+                arguments("row as text", PUSH_TILE.formatted("\"1\"", "1", "\"RIGHT\"")),
+                arguments("row as decimal", PUSH_TILE.formatted("1.9", "1", "\"RIGHT\"")),
+                arguments("row out of integer range", PUSH_TILE.formatted("99999999999", "1", "\"RIGHT\"")),
+                arguments("unknown rotation", PUSH_TILE.formatted("1", "4", "\"RIGHT\"")),
+                arguments("direction as number", PUSH_TILE.formatted("1", "1", "0")),
+                arguments("unknown direction", PUSH_TILE.formatted("1", "1", "\"SIDEWAYS\"")),
+                arguments("username as number", "{\"type\":\"CONNECT\",\"data\":{\"username\":5}}"),
+                arguments("username as boolean", "{\"type\":\"CONNECT\",\"data\":{\"username\":true}}"),
+                arguments("enabled as number", "{\"type\":\"SET_AI_MODE\",\"data\":{\"enabled\":1}}"),
+                arguments("enabled as text", "{\"type\":\"SET_AI_MODE\",\"data\":{\"enabled\":\"true\"}}"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("messagesWithWrongTypes")
+    @DisplayName("RA-04: a value whose JSON type or range breaks the contract is rejected, not converted")
+    void rejectsWrongJsonTypes(String description, String json) {
+        InvalidMessageException exception =
+                catchThrowableOfType(InvalidMessageException.class, () -> reader.read(json));
+
+        assertThat(exception).isNotNull();
+        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_COMMAND);
+    }
+
+    static Stream<String> messagesWithHalfCharacters() {
+        // An unpaired surrogate is valid JSON, but it cannot be written to a WebSocket as UTF-8.
+        String halfCharacter = "\\" + "ud800";
+        return Stream.of(
+                "{\"type\":\"" + halfCharacter + "\",\"data\":{}}",
+                "{\"type\":\"CONNECT\",\"data\":{\"username\":\"Al" + halfCharacter + "ice\"}}");
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @MethodSource("messagesWithHalfCharacters")
+    @DisplayName("SA-01: text that cannot be sent back to the clients is rejected")
+    void rejectsTextThatCannotBeSent(String json) {
+        InvalidMessageException exception =
+                catchThrowableOfType(InvalidMessageException.class, () -> reader.read(json));
+
+        assertThat(exception).isNotNull();
+        assertThat(exception.getMessageType().orElse("").chars()).noneMatch(unit -> unit == 0xD800);
+    }
+
+    @Test
+    @DisplayName("SA-01: a deeply nested message is rejected without an unexpected error")
+    void rejectsDeepNesting() {
+        int depth = 3000;
+        String json = "{\"type\":\"CONNECT\",\"data\":" + "[".repeat(depth) + "]".repeat(depth) + "}";
+
+        InvalidMessageException exception =
+                catchThrowableOfType(InvalidMessageException.class, () -> reader.read(json));
+
+        assertThat(exception).isNotNull();
     }
 }
