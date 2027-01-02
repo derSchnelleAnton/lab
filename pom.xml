@@ -83,6 +83,11 @@
                     <proc>full</proc>
                 </configuration>
             </plugin>
+            <!-- Runs integration tests (*IT) in "mvn verify". Version and goals come from Spring Boot. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+            </plugin>
         </plugins>
     </build>
 </project>
