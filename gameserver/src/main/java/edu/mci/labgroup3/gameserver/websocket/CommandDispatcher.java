@@ -45,7 +45,8 @@ public class CommandDispatcher {
     }
 
     /**
-     * Executes a command or answers its sender with an {@code ERROR}.
+     * Executes a command or answers its sender with an {@code ERROR}. Commands of a closing connection are
+     * discarded.
      *
      * @param connection sender of the command
      * @param message the command
@@ -55,6 +56,12 @@ public class CommandDispatcher {
     }
 
     private void dispatchLocked(ClientConnection connection, WSClientSendable message) {
+        // A command can arrive after the login window or an error has closed the connection.
+        if (!connection.isOpen()) {
+            log.warn("Command discarded, connection is closing: connection={}, player={}, type={}",
+                    connection.getId(), connection.getPlayerId().orElse("-"), message.getType());
+            return;
+        }
         if (connection.getPlayerId().isEmpty() && !(message instanceof Connect)) {
             reject(connection, message, ErrorCode.PLAYER_NOT_CONNECTED, "You are not logged in yet.");
             return;
