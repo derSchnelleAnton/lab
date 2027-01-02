@@ -1,8 +1,10 @@
 package edu.mci.labgroup3.gameserver.test_support;
 
 import java.net.URI;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -26,6 +28,7 @@ public final class WebSocketTestClient extends TextWebSocketHandler implements A
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
     private final BlockingQueue<String> incoming = new LinkedBlockingQueue<>();
+    private final List<String> history = new CopyOnWriteArrayList<>();
     private final CompletableFuture<CloseStatus> closeStatus = new CompletableFuture<>();
     private WebSocketSession session;
 
@@ -48,6 +51,7 @@ public final class WebSocketTestClient extends TextWebSocketHandler implements A
 
     @Override
     protected void handleTextMessage(WebSocketSession source, TextMessage message) {
+        history.add(message.getPayload());
         incoming.add(message.getPayload());
     }
 
@@ -71,6 +75,20 @@ public final class WebSocketTestClient extends TextWebSocketHandler implements A
             throw new AssertionError("No message from the game server within " + TIMEOUT_SECONDS + " s");
         }
         return MAPPER.readTree(json);
+    }
+
+    /** Waits for the next message of a type and skips all others. */
+    public JsonNode nextMessageOfType(String type) throws Exception {
+        JsonNode message = nextMessage();
+        while (!message.path("type").asString().equals(type)) {
+            message = nextMessage();
+        }
+        return message;
+    }
+
+    /** All messages received so far, including those already read. */
+    public List<String> history() {
+        return List.copyOf(history);
     }
 
     /** Waits until the connection is closed and fails if it stays open. */

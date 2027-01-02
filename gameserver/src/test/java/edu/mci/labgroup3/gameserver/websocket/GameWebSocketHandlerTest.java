@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,8 +27,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import edu.mci.labgroup3.common.protocol.messages.ClientMessages;
 import edu.mci.labgroup3.gameserver.GameServerProperties;
+import edu.mci.labgroup3.gameserver.connection.ClientConnection;
+import edu.mci.labgroup3.gameserver.connection.ConnectionLossListener;
 import edu.mci.labgroup3.gameserver.connection.ConnectionRegistry;
 import edu.mci.labgroup3.gameserver.connection.LoginWindow;
+import edu.mci.labgroup3.gameserver.connection.StateLock;
 import edu.mci.labgroup3.gameserver.test_support.RecordingWebSocketSession;
 
 class GameWebSocketHandlerTest {
@@ -37,6 +42,7 @@ class GameWebSocketHandlerTest {
     private final ConnectionRegistry connectionRegistry = new ConnectionRegistry();
     private final LoginWindow loginWindow = mock(LoginWindow.class);
     private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
+    private final ConnectionLossListener connectionLossListener = mock(ConnectionLossListener.class);
     private final GameWebSocketHandler handler = new GameWebSocketHandler(
             connectionRegistry,
             new MessageReader(MAPPER),
@@ -44,7 +50,9 @@ class GameWebSocketHandlerTest {
             dispatcher,
             loginWindow,
             new GameServerProperties(Duration.ofSeconds(10), "1.0", "Hello"),
-            Clock.fixed(Instant.parse("2027-01-02T12:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2027-01-02T12:00:00Z"), ZoneOffset.UTC),
+            new StateLock(),
+            connectionLossListener);
 
     @Test
     @DisplayName("SA-01: an unexpected exception is answered with GENERAL_ERROR without internal details")
@@ -86,5 +94,35 @@ class GameWebSocketHandlerTest {
 
         verify(loginWindow).cancel(argThat(connection -> connection.getId().equals("session-1")));
         assertThat(connectionRegistry.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SA-01: a transport error followed by the close reports the connection loss only once")
+    void reportsConnectionLossOnce() {
+        WebSocketSession session = new RecordingWebSocketSession().create("session-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.handleTransportError(session, new IOException("connection reset"));
+        handler.afterConnectionClosed(session, CloseStatus.NO_CLOSE_FRAME);
+
+        verify(connectionLossListener)
+                .onConnectionLost(argThat(connection -> connection.getId().equals("session-1")));
+    }
+
+    @Test
+    @DisplayName("SA-01: a lost connection already counts as closed when the loss is reported")
+    void closesConnectionBeforeReportingLoss() {
+        // Otherwise a CONNECT that is still waiting could log in a player on the lost connection.
+        AtomicBoolean isOpenDuringReport = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            isOpenDuringReport.set(invocation.<ClientConnection>getArgument(0).isOpen());
+            return null;
+        }).when(connectionLossListener).onConnectionLost(any());
+        WebSocketSession session = new RecordingWebSocketSession().create("session-1");
+        handler.afterConnectionEstablished(session);
+
+        handler.handleTransportError(session, new IOException("connection reset"));
+
+        assertThat(isOpenDuringReport).isFalse();
     }
 }
