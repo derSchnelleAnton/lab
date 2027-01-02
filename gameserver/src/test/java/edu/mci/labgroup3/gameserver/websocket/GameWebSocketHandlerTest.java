@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
@@ -43,6 +45,7 @@ class GameWebSocketHandlerTest {
     private final LoginWindow loginWindow = mock(LoginWindow.class);
     private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
     private final ConnectionLossListener connectionLossListener = mock(ConnectionLossListener.class);
+    private final StateLock stateLock = new StateLock();
     private final GameWebSocketHandler handler = new GameWebSocketHandler(
             connectionRegistry,
             new MessageReader(MAPPER),
@@ -51,7 +54,7 @@ class GameWebSocketHandlerTest {
             loginWindow,
             new GameServerProperties(Duration.ofSeconds(10), "1.0", "Hello"),
             Clock.fixed(Instant.parse("2027-01-02T12:00:00Z"), ZoneOffset.UTC),
-            new StateLock(),
+            stateLock,
             connectionLossListener);
 
     @Test
@@ -124,5 +127,20 @@ class GameWebSocketHandlerTest {
         handler.handleTransportError(session, new IOException("connection reset"));
 
         assertThat(isOpenDuringReport).isFalse();
+    }
+
+    @Test
+    @DisplayName("SA-01: a connection loss is reported only after a running state change has finished")
+    void reportsConnectionLossUnderStateLock() {
+        // Otherwise a loss during a login would be missed and the player would stay connected forever.
+        WebSocketSession session = new RecordingWebSocketSession().create("session-1");
+        handler.afterConnectionEstablished(session);
+
+        stateLock.execute(() -> {
+            Thread.startVirtualThread(() -> handler.afterConnectionClosed(session, CloseStatus.NORMAL));
+            verify(connectionLossListener, after(300).never()).onConnectionLost(any());
+        });
+
+        verify(connectionLossListener, timeout(5000)).onConnectionLost(any());
     }
 }

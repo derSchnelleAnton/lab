@@ -41,7 +41,7 @@ class UsernameValidatorTest {
 
     @ParameterizedTest(name = "[{index}]")
     @ValueSource(strings = {"<b>Bob</b>", "Bob\tX", "Bob\nX", "Bob\u0000X", "Bob\u200bX", "Bob\u202eX",
-        "Bob\uD83D\uDE00", "Bob;--", "Bob/X"})
+        "Bob\uD83D\uDE00", "Bob;--", "Bob/X", "Bob\u115fX", "Bob\u1160X", "Bob\u3164X", "Bob\uffa0X"})
     @DisplayName("SA-05: markup, control characters, invisible characters, symbols and emoji are rejected")
     void rejectsForbiddenCharacters(String username) {
         assertRejected(username);
