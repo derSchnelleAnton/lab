@@ -18,8 +18,10 @@ import edu.mci.labgroup3.common.protocol.messages.WSClientSendable;
 import edu.mci.labgroup3.common.protocol.messages.ws_server.ServerInfo;
 import edu.mci.labgroup3.gameserver.GameServerProperties;
 import edu.mci.labgroup3.gameserver.connection.ClientConnection;
+import edu.mci.labgroup3.gameserver.connection.ConnectionLossListener;
 import edu.mci.labgroup3.gameserver.connection.ConnectionRegistry;
 import edu.mci.labgroup3.gameserver.connection.LoginWindow;
+import edu.mci.labgroup3.gameserver.connection.StateLock;
 
 /**
  * System boundary for the WebSocket connections of the clients.
@@ -41,6 +43,8 @@ public class GameWebSocketHandler extends AbstractWebSocketHandler {
     private final LoginWindow loginWindow;
     private final GameServerProperties properties;
     private final Clock gameServerClock;
+    private final StateLock stateLock;
+    private final ConnectionLossListener connectionLossListener;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -83,7 +87,10 @@ public class GameWebSocketHandler extends AbstractWebSocketHandler {
     private void release(String connectionId, CloseStatus status) {
         connectionRegistry.remove(connectionId).ifPresent(connection -> {
             loginWindow.cancel(connection);
+            // Closed before the report: a CONNECT still waiting for the state lock then finds a closed
+            // connection and cannot create a player that would never be marked as disconnected.
             connection.close(status);
+            stateLock.execute(() -> connectionLossListener.onConnectionLost(connection));
         });
     }
 
