@@ -68,7 +68,6 @@ public class CommandDispatcher {
         }
         CommandHandler<?> handler = handlers.get(message.getClass());
         if (handler == null) {
-            // TODO(SCRUM-63): register the handler for CONNECT; later tickets add the other commands.
             reject(connection, message, ErrorCode.GENERAL_ERROR, "This command is not supported yet.");
             return;
         }
