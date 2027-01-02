@@ -2,6 +2,7 @@ package edu.mci.labgroup3.common.protocol.messages.ws_server;
 
 import lombok.Data;
 import lombok.NonNull;
+import lombok.ToString;
 
 import edu.mci.labgroup3.common.model.PlayerColor;
 import edu.mci.labgroup3.common.protocol.messages.WSServerSendable;
@@ -19,6 +20,8 @@ public class ConnectAck implements WSServerSendable {
         @NonNull private String username;
         @NonNull private PlayerColor playerColor;
         @NonNull private Boolean isAdmin;
-        @NonNull private String identifierToken; 
+        /** Secret of the player, so it is kept out of the text form used in logs. */
+        @ToString.Exclude
+        @NonNull private String identifierToken;
     }
 }
